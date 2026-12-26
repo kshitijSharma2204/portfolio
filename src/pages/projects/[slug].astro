@@ -111,6 +111,9 @@ const jsonLd = [
             <dl>
               <div><dt>Category</dt><dd><a href={`${withBase('projects/')}?category=${p.category.key}`}>{p.category.label}</a></dd></div>
               <div><dt>Source</dt><dd><a href={p.link} rel="noopener">{p.link.replace('https://github.com/', '')}</a></dd></div>
+              {p.videos.length > 0 && (
+                <div><dt>Videos</dt>{p.videos.map((v) => <dd><a href={v.url} rel="noopener">{v.label} (YouTube)</a></dd>)}</div>
+              )}
             </dl>
           </aside>
         </div>

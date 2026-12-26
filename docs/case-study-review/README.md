@@ -5,7 +5,7 @@ Drafts stay off the site until their status is `approved` in `src/data/case-stud
 
 | Project | Status | Results | Open notes |
 |---|---|---|---|
-| [LiDAR Odometry & SLAM Stack](./lidar-odometry-slam-stack.md) | `draft` | 3 metrics | 2 |
+| [LiDAR Odometry & SLAM Stack](./lidar-odometry-slam-stack.md) | `approved` | 7 metrics | 3 |
 | [3D Scene Reconstruction](./3d-scene-reconstruction.md) | `approved` | 6 metrics | 1 |
-| [Hybrid A*](./hybrid-a-star.md) | `draft` | none yet | 1 |
-| [KITTI Semantic Segmentation](./kitti-semantic-segmentation.md) | `draft` | none yet | 1 |
+| [Hybrid A*](./hybrid-a-star.md) | `approved` | 7 metrics | 2 |
+| [KITTI Semantic Segmentation](./kitti-semantic-segmentation.md) | `approved` | 4 metrics | 1 |

@@ -3,68 +3,239 @@
   "caseStudies": [
     {
       "projectId": "project-1",
-      "status": "draft",
-      "problem": "Work out a car's trajectory from KITTI Velodyne scans alone, with the code structured like a live sensor system: scans replayed at the timing they were captured, bounded memory between stages, and the result checked against ground truth.",
-      "approach": "A producer thread loads a KITTI raw drive and releases the scans into a fixed-size queue at their original spacing. A consumer thread filters each scan, removes motion distortion using the OXTS velocity, and registers it against a running voxel map with KISS-ICP-style scan-to-map ICP. Poses are written in KITTI format, scored with relative pose error, and can be replayed live in an Open3D viewer.",
+      "status": "approved",
+      "problem": "Work out a car's trajectory and a map from KITTI Velodyne scans alone, with the code structured like a live sensor system: scans replayed at the timing they were captured, bounded memory between stages, and the result checked against ground truth.",
+      "approach": "A producer thread releases the scans of a KITTI raw drive into a fixed-size queue at their original spacing. A consumer thread filters each scan and registers it against a running voxel map with KISS-ICP-style scan-to-map ICP. When the drive is over, a back end finds places the car came back to, verifies them with ICP, and optimizes a pose graph so the trajectory and map agree with themselves. There's no ROS, and no GPS or IMU in the estimate.",
       "pipeline": [
-        { "step": "KITTI replay", "detail": "DataLoader reads the Velodyne and OXTS frames; ReplayClock and ReplayScheduler release scans at their original capture times.", "source": "src/kitti/, src/replay/" },
-        { "step": "Bounded queue", "detail": "Fixed-size, thread-safe queue. The producer blocks when the consumer falls behind.", "source": "src/pipeline/BoundedQueue.hpp" },
-        { "step": "Preprocess", "detail": "Drop invalid returns, range filter, voxel downsample.", "source": "src/preprocessor/" },
-        { "step": "Deskew", "detail": "Move every point to a single instant using the OXTS velocity and the point's capture offset.", "source": "src/deskew/Deskew.cpp" },
-        { "step": "Scan-to-map ICP", "detail": "Constant-velocity initial guess, adaptive correspondence threshold, robust Gauss-Newton against a voxel hash map.", "source": "src/odometry/" },
-        { "step": "Evaluate and view", "detail": "KITTI-format trajectory, relative pose error against ground truth, Open3D playback.", "source": "src/evaluation/, apps/" }
+        {
+          "step": "KITTI replay",
+          "detail": "DataLoader reads the scans; ReplayClock and ReplayScheduler release them at their original capture times.",
+          "source": "src/kitti/, src/replay/"
+        },
+        {
+          "step": "Bounded queue",
+          "detail": "Fixed-size, thread-safe queue. The producer blocks when the consumer falls behind.",
+          "source": "src/pipeline/BoundedQueue.hpp"
+        },
+        {
+          "step": "Preprocess",
+          "detail": "Drop invalid returns, range filter, voxel downsample.",
+          "source": "src/preprocessor/"
+        },
+        {
+          "step": "Scan-to-map ICP",
+          "detail": "Constant-velocity initial guess, adaptive correspondence threshold, robust Gauss-Newton against a voxel hash map.",
+          "source": "src/odometry/"
+        },
+        {
+          "step": "Keyframes",
+          "detail": "Keep a pose and a thinned scan every 3 m or 15 degrees for the back end.",
+          "source": "src/mapping/KeyframeStore.hpp"
+        },
+        {
+          "step": "Find loops",
+          "detail": "Scan Context proposes earlier places that look alike, then ICP against a small submap confirms or rejects each one.",
+          "source": "src/loop_closure/"
+        },
+        {
+          "step": "Pose graph",
+          "detail": "Optimize all keyframe poses, down-weighting loops that disagree with the rest, then carry the correction over to every scan.",
+          "source": "src/pose_graph/"
+        },
+        {
+          "step": "Evaluate and view",
+          "detail": "Absolute trajectory error, KITTI drift and per-scan error against ground truth, plus Open3D playback.",
+          "source": "src/evaluation/, apps/"
+        }
       ],
       "decisions": [
         {
           "title": "Back-pressure instead of buffering",
-          "explanation": "The stages are joined by a fixed-size queue. When odometry falls behind, the reader blocks instead of piling scans up in memory, so memory stays bounded on long drives.",
-          "evidence": [{ "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/00a7257c8af625ac6c4d591172b5216db253a3ba/src/pipeline/BoundedQueue.hpp", "note": "Thread-safe bounded queue; push blocks while full" }]
+          "explanation": "The stages are joined by a fixed-size queue. When odometry falls behind, the reader blocks instead of piling scans up in memory, so scans waiting to be processed can't grow without limit on a long drive.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/b1f4eab428793d8ca0fc7f7e6a762a8e76031241/src/pipeline/BoundedQueue.hpp",
+              "note": "Thread-safe bounded queue; push blocks while full"
+            }
+          ]
         },
         {
-          "title": "Prediction and an adaptive correspondence threshold",
-          "explanation": "ICP for each scan starts from a constant-velocity prediction, which just applies the last relative motion again. The correspondence distance is three times an adaptive threshold, and that threshold is three times the RMS of recent model deviations (with a floor), so matching gets tighter when the motion is well predicted.",
+          "title": "Two checks before trusting a loop",
+          "explanation": "A false loop bends the whole map, so a match has to pass twice. Scan Context compares the scans' height patterns and gives a rough heading. Then ICP aligns the scan to a submap in three passes, tightening the match distance from 4 m to 1 m. I only score points above the road, because flat ground lines up anywhere: at least 70% of them must land within 0.5 m of the map, with an RMSE of at most 0.3 m.",
           "evidence": [
-            { "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/00a7257c8af625ac6c4d591172b5216db253a3ba/src/odometry/Odometry.cpp#L246-L253", "note": "Constant-velocity prediction; max correspondence distance = 3 × kappa" },
-            { "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/00a7257c8af625ac6c4d591172b5216db253a3ba/src/odometry/AdaptiveThreshold.cpp", "note": "Threshold = 3·sqrt(mean squared deviation)" }
+            {
+              "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/b1f4eab428793d8ca0fc7f7e6a762a8e76031241/src/loop_closure/LoopDetector.cpp#L47-L86",
+              "note": "Candidates from Scan Context"
+            },
+            {
+              "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/b1f4eab428793d8ca0fc7f7e6a762a8e76031241/src/loop_closure/LoopDetector.cpp#L88-L138",
+              "note": "ICP check and acceptance"
+            },
+            {
+              "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/b1f4eab428793d8ca0fc7f7e6a762a8e76031241/src/loop_closure/LoopDetector.hpp#L23-L31",
+              "note": "Thresholds"
+            }
+          ]
+        },
+        {
+          "title": "A pose graph that can reject bad loops",
+          "explanation": "I wrote the optimizer myself: sparse Levenberg-Marquardt over SE(3) poses, using Eigen's sparse solver. A normal robust loss has a problem here. Before optimization, a correct loop disagrees with the drifted odometry about as much as a wrong one, so it gets thrown out too. I used graduated non-convexity instead: every loop starts trusted and the loss is tightened in steps, so only the loops that still disagree at the end lose their weight.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/b1f4eab428793d8ca0fc7f7e6a762a8e76031241/src/pose_graph/PoseGraph.cpp#L82-L168",
+              "note": "Levenberg-Marquardt solver"
+            },
+            {
+              "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/b1f4eab428793d8ca0fc7f7e6a762a8e76031241/src/pose_graph/PoseGraph.cpp#L180-L230",
+              "note": "Graduated non-convexity"
+            },
+            {
+              "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/b1f4eab428793d8ca0fc7f7e6a762a8e76031241/tests/pose_graph/unit_test_pose_graph.cpp",
+              "note": "Pose graph tests"
+            }
           ]
         },
         {
           "title": "Robust Gauss-Newton on a thread pool",
-          "explanation": "Nearest-neighbour search and building the normal equations are split across a fixed pool of workers that is reused every iteration. Each thread keeps its own partial sums, so nothing needs a lock. Residuals go through a robust kernel, and each step is solved with an LDLT decomposition (up to 500 iterations, 1e-4 convergence).",
-          "evidence": [{ "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/00a7257c8af625ac6c4d591172b5216db253a3ba/src/odometry/Odometry.cpp#L21-L217", "note": "ThreadPool, parallel correspondences, solveGaussNewton, ICP loop" }]
+          "explanation": "Nearest-neighbour search and building the normal equations are split across a fixed pool of workers that is reused every iteration. Each thread keeps its own partial sums, so the math itself needs no locks. Odometry and the loop check share the same ICP code.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/b1f4eab428793d8ca0fc7f7e6a762a8e76031241/src/odometry/Registration.cpp#L22-L205",
+              "note": "ThreadPool, correspondences, solver and ICP loop"
+            }
+          ]
+        },
+        {
+          "title": "Leaving deskew off",
+          "explanation": "I wrote a deskew step that uses the car's velocity to undo motion distortion, but turning it on made drift worse on these drives. KITTI's _sync scans are understood to be motion-compensated already, and my version guessed each point's time from its index while KITTI stores points ring by ring. The code is still there, off by default.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/b1f4eab428793d8ca0fc7f7e6a762a8e76031241/src/pipeline/PipelineTypes.hpp#L81",
+              "note": "enable_deskew is false"
+            },
+            {
+              "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/b1f4eab428793d8ca0fc7f7e6a762a8e76031241/README.md#pipeline-walkthrough",
+              "note": "Step 5 explains why"
+            }
+          ]
         },
         {
           "title": "Strict build and tests",
-          "explanation": "C++20 with -Wall -Wextra -Wpedantic -Werror, unit and integration tests for every module (GoogleTest and CTest), AddressSanitizer, UndefinedBehaviorSanitizer and ThreadSanitizer presets, and a CI workflow.",
+          "explanation": "C++20 with -Wall -Wextra -Wpedantic -Werror and 21 unit and integration test files (GoogleTest and CTest). CI builds and tests the debug, AddressSanitizer and UndefinedBehaviorSanitizer presets. It skips the Open3D viewer to keep build times down.",
           "evidence": [
-            { "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/00a7257c8af625ac6c4d591172b5216db253a3ba/CMakeLists.txt", "note": "Warnings as errors, C++20" },
-            { "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/tree/00a7257c8af625ac6c4d591172b5216db253a3ba/tests", "note": "14 unit and integration test files" }
+            {
+              "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/b1f4eab428793d8ca0fc7f7e6a762a8e76031241/CMakeLists.txt",
+              "note": "Warnings as errors, C++20"
+            },
+            {
+              "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/b1f4eab428793d8ca0fc7f7e6a762a8e76031241/.github/workflows/ci.yml",
+              "note": "CI presets"
+            }
           ]
         }
       ],
       "evaluation": [
-        { "metric": "Mean relative translation error", "value": 0.0319, "unit": "m per scan", "protocol": "KITTI sequence 00, 4,541 evaluated poses (4,544 scans processed, none failed to load). Relative pose error between consecutive scans against KITTI odometry ground truth, converted to the Velodyne frame. Numbers are from the repository README.", "evidence": [{ "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/00a7257c8af625ac6c4d591172b5216db253a3ba/README.md#sequence-00" }] },
-        { "metric": "RMSE relative translation error", "value": 0.0406, "unit": "m per scan", "protocol": "KITTI sequence 00, 4,541 evaluated poses (4,544 scans processed, none failed to load). Relative pose error between consecutive scans against KITTI odometry ground truth, converted to the Velodyne frame. Numbers are from the repository README.", "evidence": [{ "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/00a7257c8af625ac6c4d591172b5216db253a3ba/README.md#sequence-00" }] },
-        { "metric": "Mean relative rotation error", "value": 0.110, "unit": "deg per scan", "protocol": "KITTI sequence 00, 4,541 evaluated poses (4,544 scans processed, none failed to load). Relative pose error between consecutive scans against KITTI odometry ground truth, converted to the Velodyne frame. Numbers are from the repository README.", "evidence": [{ "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/00a7257c8af625ac6c4d591172b5216db253a3ba/README.md#sequence-00" }] }
+        {
+          "metric": "Trajectory error (ATE), seq 00, odometry",
+          "value": 5.19,
+          "unit": "m",
+          "protocol": "Position RMSE after the best rigid alignment to the KITTI odometry ground truth, which is first converted to the Velodyne frame. Sequence 00: 4,541 poses. Sequence 05: 2,761 poses. The HDL-64E vertical angle correction (0.205°) is on, as in KISS-ICP.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/b1f4eab428793d8ca0fc7f7e6a762a8e76031241/README.md#loop-closure"
+            }
+          ]
+        },
+        {
+          "metric": "Trajectory error (ATE), seq 00, loop-closed",
+          "value": 1.36,
+          "unit": "m",
+          "protocol": "Position RMSE after the best rigid alignment to the KITTI odometry ground truth, which is first converted to the Velodyne frame. Sequence 00: 4,541 poses. Sequence 05: 2,761 poses. The HDL-64E vertical angle correction (0.205°) is on, as in KISS-ICP.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/b1f4eab428793d8ca0fc7f7e6a762a8e76031241/README.md#loop-closure"
+            }
+          ]
+        },
+        {
+          "metric": "Trajectory error (ATE), seq 05, odometry",
+          "value": 2.74,
+          "unit": "m",
+          "protocol": "Position RMSE after the best rigid alignment to the KITTI odometry ground truth, which is first converted to the Velodyne frame. Sequence 00: 4,541 poses. Sequence 05: 2,761 poses. The HDL-64E vertical angle correction (0.205°) is on, as in KISS-ICP.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/b1f4eab428793d8ca0fc7f7e6a762a8e76031241/README.md#loop-closure"
+            }
+          ]
+        },
+        {
+          "metric": "Trajectory error (ATE), seq 05, loop-closed",
+          "value": 0.79,
+          "unit": "m",
+          "protocol": "Position RMSE after the best rigid alignment to the KITTI odometry ground truth, which is first converted to the Velodyne frame. Sequence 00: 4,541 poses. Sequence 05: 2,761 poses. The HDL-64E vertical angle correction (0.205°) is on, as in KISS-ICP.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/b1f4eab428793d8ca0fc7f7e6a762a8e76031241/README.md#loop-closure"
+            }
+          ]
+        },
+        {
+          "metric": "Translation drift, seq 00, loop-closed",
+          "value": 0.693,
+          "unit": "%",
+          "protocol": "KITTI segment drift: relative error over 100 to 800 m segments divided by their length, sampled as in the KITTI devkit.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/b1f4eab428793d8ca0fc7f7e6a762a8e76031241/README.md#loop-closure"
+            }
+          ]
+        },
+        {
+          "metric": "Translation drift, seq 05, loop-closed",
+          "value": 0.562,
+          "unit": "%",
+          "protocol": "KITTI segment drift: relative error over 100 to 800 m segments divided by their length, sampled as in the KITTI devkit.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/b1f4eab428793d8ca0fc7f7e6a762a8e76031241/README.md#loop-closure"
+            }
+          ]
+        },
+        {
+          "metric": "Mean translation error per scan, seq 00",
+          "value": 0.0301,
+          "unit": "m",
+          "protocol": "Relative pose error between consecutive scans, for odometry only.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/b1f4eab428793d8ca0fc7f7e6a762a8e76031241/README.md#sequence-00"
+            }
+          ]
+        }
       ],
       "limitations": [
-        "This is odometry only. There's no loop closure or back-end optimization yet, so error grows with distance travelled.",
-        "The map drifts along with the trajectory. On loops you can see ghosting where the second pass doesn't line up with the first.",
-        "Nothing absolute (GPS/RTK or map matching) corrects the drift.",
-        "Only tested on one sequence (KITTI 00). The biggest error spike is at scan 2, where ICP starts from a zero-motion guess; the smaller ones line up with sharp turns."
+        "Loop closure only fixes drift where the car comes back to a place it has seen. On a drive that never does, the error keeps growing.",
+        "The back end runs once after the drive, so the live pose isn't corrected while driving.",
+        "Nothing absolute, such as GPS or a prior map, ties the result down.",
+        "Tested on two KITTI sequences. I set the loop thresholds on 05 and ran 00 with them unchanged, but another sensor or city may need different ones."
       ],
       "nextSteps": [
-        "Loop closure with a pose-graph back end",
+        "Run loop closure on its own thread during the drive",
         "IMU fusion with an error-state Kalman filter",
         "Absolute correction from GPS/RTK or a prior map",
-        "Benchmarks on more KITTI sequences",
-        "Exporting the accumulated map"
+        "A script that runs and scores every sequence, to catch regressions"
       ],
-      "reproducibility": "Build with the CMake presets (clang, C++20, Ninja), point src/config/dataset_config.json at a local copy of the KITTI raw data, then run run_odometry with --gt and --calib to print the metrics. The repository Quickstart has the details.",
-      "evidence": [{ "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/tree/00a7257c8af625ac6c4d591172b5216db253a3ba", "commit": "00a7257c8af625ac6c4d591172b5216db253a3ba", "note": "Repository at the time of writing (branch slam_stack)" }],
+      "reproducibility": "Build with the CMake presets (clang, C++20, Ninja), point src/config/dataset_config.json at a local copy of the KITTI raw data, then run run_odometry with --slam-out, --gt and --calib to print the metrics for both trajectories. The README has the full commands.",
+      "evidence": [
+        {
+          "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/tree/b1f4eab428793d8ca0fc7f7e6a762a8e76031241",
+          "commit": "b1f4eab428793d8ca0fc7f7e6a762a8e76031241"
+        }
+      ],
       "reviewNotes": [
-        "Title says SLAM but there's no loop closure yet. Publish this once loop closure is in and add ATE and drift numbers next to the RPE ones.",
-        "The rotation error plot recomputes 0.1090° while the README table says 0.110326°. Use one source."
+        "I recomputed ATE, KITTI drift and per-scan translation error from the saved trajectories with a separate script and got the same numbers as the README (2026-12-25).",
+        "Per-scan rotation error is left out: the README table says 0.0980° and the plot says 0.0964°. They use different angle formulas.",
+        "The README's mean revisit error is left out because the repo has no script that computes it."
       ]
     },
     {
@@ -146,42 +317,198 @@
     },
     {
       "projectId": "project-5",
-      "status": "draft",
+      "status": "approved",
       "problem": "Plan smooth, collision-free paths for a car-like vehicle on an occupancy grid. Plain grid A* gives paths a car can't follow, because a car can't turn on the spot.",
-      "approach": "A ROS 2 package with three nodes. A Python node publishes the map, start and goal. A C++ node runs Hybrid A* over continuous (x, y, heading) states, binned by heading, expanding forward and reverse motion primitives from a bicycle model. A second Python node animates the planned path.",
+      "approach": "The planner searches over (x, y, heading) with short arcs the car can drive, forwards and in reverse, and checks the car's full 4.5 × 2.0 m footprint along each one. Now and then it tries a Reeds-Shepp curve straight to the goal, and stops when one is collision-free. The result is shortened and smoothed. The core is a C++ library with a command-line tool, and pybind11 bindings let Python plan, plot and animate the search. I wrote everything except the Reeds-Shepp curves, which come from OMPL.",
       "pipeline": [
-        { "step": "Environment", "detail": "env_publisher.py publishes /map, /start and /goal.", "source": "scripts/env_publisher.py" },
-        { "step": "Heuristic", "detail": "Dijkstra flood fill over the grid from the goal, so the cost-to-go accounts for obstacles.", "source": "src/planner.cpp (buildHeuristic)" },
-        { "step": "Search", "detail": "Expand motion primitives (2.5 m wheelbase, 0.45 rad max steer, 1 m steps) forwards and in reverse, checking for collisions at sub-steps along each primitive.", "source": "src/planner.cpp" },
-        { "step": "Output", "detail": "Publish /planned_path; path_viz.py animates it.", "source": "src/hybrid_astar_node.cpp, scripts/path_viz.py" }
+        {
+          "step": "Distance maps",
+          "detail": "One map of the distance to the goal around obstacles (Dijkstra), and one of the distance to the nearest obstacle for collision checks.",
+          "source": "src/planner.cpp, src/collision.cpp"
+        },
+        {
+          "step": "Search",
+          "detail": "0.5 m arcs at 5 steering angles, forward and reverse, for a 2.5 m wheelbase and 5.17 m turning radius. Reversing and changing direction cost extra.",
+          "source": "src/planner.cpp"
+        },
+        {
+          "step": "Connect to the goal",
+          "detail": "Try a Reeds-Shepp curve every 10 expansions, and on every expansion within 10 m of the goal.",
+          "source": "src/planner.cpp, src/reeds_shepp.cpp"
+        },
+        {
+          "step": "Shortcut",
+          "detail": "Replace zig-zags between direction changes with shorter collision-free Reeds-Shepp curves.",
+          "source": "src/shortcut.cpp"
+        },
+        {
+          "step": "Smooth",
+          "detail": "Gradient descent on each stretch between direction changes. If the result collides or turns too tightly, the unsmoothed stretch is kept.",
+          "source": "src/smoother.cpp"
+        },
+        {
+          "step": "Python",
+          "detail": "Plan from numpy arrays, plot the path and animate the recorded search.",
+          "source": "python/"
+        }
       ],
       "decisions": [
         {
-          "title": "Cost terms that favour drivable paths",
-          "explanation": "Edge costs penalize reversing, switching direction, steering hard and changing the steering angle. That pushes the search towards smooth forward motion while still allowing reverse moves like parking.",
-          "evidence": [{ "url": "https://github.com/kshitijSharma2204/hybrid_astar/blob/15d8cc18f59d3156b22edb8256697087486574f3/include/hybrid_astar/planner.hpp#L50-L54", "note": "kReverseCost, kDirectionChange, kSteerAngleCost, kSteerAngleChange" }]
+          "title": "Dropping ROS",
+          "explanation": "The first version was a ROS 2 package because I wanted to write the planner in C++ and draw in Python. But the planner ran once and published one path, so nothing was live. pybind11 does the same job with a direct function call, and the project now builds with plain CMake. The old version is still there under the tag v1-ros2.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/hybrid_astar/blob/9e6d638ddc9fdab6c41c2d8ab9cae76d93dc8efa/python/bindings.cpp",
+              "note": "Python bindings"
+            },
+            {
+              "url": "https://github.com/kshitijSharma2204/hybrid_astar/blob/9e6d638ddc9fdab6c41c2d8ab9cae76d93dc8efa/README.md#v1-and-why-ros-is-gone",
+              "note": "v1 and why ROS is gone"
+            }
+          ]
         },
         {
-          "title": "A heuristic that knows about obstacles",
-          "explanation": "A Dijkstra flood fill from the goal gives a cost-to-go that goes around obstacles, instead of plain straight-line distance.",
-          "evidence": [{ "url": "https://github.com/kshitijSharma2204/hybrid_astar/blob/15d8cc18f59d3156b22edb8256697087486574f3/src/planner.cpp#L225-L260" }]
+          "title": "Two heuristics, take the larger",
+          "explanation": "The distance map knows about obstacles but not the turning radius. The Reeds-Shepp length knows the turning radius but not the obstacles. I use whichever is larger. With the distance map alone, parallel parking fails, because next to the slot the distance is close to zero whatever the heading.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/hybrid_astar/blob/9e6d638ddc9fdab6c41c2d8ab9cae76d93dc8efa/src/planner.cpp#L315-L324",
+              "note": "computeHeuristic"
+            },
+            {
+              "url": "https://github.com/kshitijSharma2204/hybrid_astar/blob/9e6d638ddc9fdab6c41c2d8ab9cae76d93dc8efa/docs/RESULTS.md#reeds-shepp-heuristic",
+              "note": "With and without it"
+            }
+          ]
+        },
+        {
+          "title": "Fast collision checks that stay exact",
+          "explanation": "Four circles covering the car are checked against a distance map first, which takes about 60 ns. They're too cautious near the bumpers, so when they report a hit, an exact check goes over every grid cell under the car. Over 100,000 random poses this gave the same answers as the exact check alone, in 422 ns instead of 1,132 ns on average. I also tried a k-d tree, but the distance map was about 15 times faster.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/hybrid_astar/blob/9e6d638ddc9fdab6c41c2d8ab9cae76d93dc8efa/src/collision.cpp#L89-L167",
+              "note": "Circle and exact checks"
+            },
+            {
+              "url": "https://github.com/kshitijSharma2204/hybrid_astar/blob/9e6d638ddc9fdab6c41c2d8ab9cae76d93dc8efa/docs/RESULTS.md#collision-checking",
+              "note": "Benchmark"
+            }
+          ]
+        },
+        {
+          "title": "Finding out why paths were too long",
+          "explanation": "At one point the new planner's path on the demo map was 104 m, longer than the old one's. Steering costs were charged per step, and I had halved the step length, so turning had become almost twice as expensive as driving straight. I had also raised the heuristic weight to 5 to make the search finish. Setting the steering costs to 0 and the weight to 2, using 0.5 m cells and adding the shortcut pass brought it down to 87 m. The search on that map takes longer now, 561 ms instead of 306 ms.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/hybrid_astar/blob/9e6d638ddc9fdab6c41c2d8ab9cae76d93dc8efa/docs/RESULTS.md#why-the-s1-path-used-to-be-104-m",
+              "note": "Each change on its own"
+            },
+            {
+              "url": "https://github.com/kshitijSharma2204/hybrid_astar/blob/9e6d638ddc9fdab6c41c2d8ab9cae76d93dc8efa/src/shortcut.cpp#L23-L103",
+              "note": "Shortcut pass"
+            }
+          ]
+        }
+      ],
+      "evaluation": [
+        {
+          "metric": "Random maps solved",
+          "value": 50,
+          "unit": "of 50",
+          "protocol": "50 random 40 × 40 m maps with 14 boxes and 6 discs each, start and goal at least 20 m apart, planned once each with the default settings. Search time only, on one core of an i7-10870H, Release build.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/hybrid_astar/blob/9e6d638ddc9fdab6c41c2d8ab9cae76d93dc8efa/docs/RESULTS.md#benchmark-default-parameters"
+            }
+          ]
+        },
+        {
+          "metric": "Random maps, median search time",
+          "value": 29.8,
+          "unit": "ms",
+          "protocol": "50 random 40 × 40 m maps with 14 boxes and 6 discs each, start and goal at least 20 m apart, planned once each with the default settings. Search time only, on one core of an i7-10870H, Release build.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/hybrid_astar/blob/9e6d638ddc9fdab6c41c2d8ab9cae76d93dc8efa/docs/RESULTS.md#benchmark-default-parameters"
+            }
+          ]
+        },
+        {
+          "metric": "Random maps, 95th percentile search time",
+          "value": 62.7,
+          "unit": "ms",
+          "protocol": "50 random 40 × 40 m maps with 14 boxes and 6 discs each, start and goal at least 20 m apart, planned once each with the default settings. Search time only, on one core of an i7-10870H, Release build.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/hybrid_astar/blob/9e6d638ddc9fdab6c41c2d8ab9cae76d93dc8efa/docs/RESULTS.md#benchmark-default-parameters"
+            }
+          ]
+        },
+        {
+          "metric": "Parallel parking, median search time",
+          "value": 205.9,
+          "unit": "ms",
+          "protocol": "30 × 14 m map with a slot 1.5 m longer than the car, planned 20 times. Same machine and settings.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/hybrid_astar/blob/9e6d638ddc9fdab6c41c2d8ab9cae76d93dc8efa/docs/RESULTS.md#benchmark-default-parameters"
+            }
+          ]
+        },
+        {
+          "metric": "Random maps solved by the old version",
+          "value": 39,
+          "unit": "of 50",
+          "protocol": "Same 50 maps. v1 is the old planner with only ROS removed, limited to 30 s per map.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/hybrid_astar/blob/9e6d638ddc9fdab6c41c2d8ab9cae76d93dc8efa/docs/RESULTS.md#v1-vs-v2"
+            }
+          ]
+        },
+        {
+          "metric": "Demo map path length, new version",
+          "value": 87.0,
+          "unit": "m",
+          "protocol": "Final path length on the 80 × 80 m demo map, for the same start and goal.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/hybrid_astar/blob/9e6d638ddc9fdab6c41c2d8ab9cae76d93dc8efa/docs/RESULTS.md#v1-vs-v2"
+            }
+          ]
+        },
+        {
+          "metric": "Demo map path length, old version",
+          "value": 94.0,
+          "unit": "m",
+          "protocol": "Final path length on the 80 × 80 m demo map, for the same start and goal.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/hybrid_astar/blob/9e6d638ddc9fdab6c41c2d8ab9cae76d93dc8efa/docs/RESULTS.md#v1-vs-v2"
+            }
+          ]
         }
       ],
       "limitations": [
-        "Shown on one synthetic map; there are no runtime or success-rate numbers yet.",
-        "config/params.yaml is never loaded, so the planner runs with the constants in planner.hpp (kReverseCost = 10.0 rather than the YAML's reverse_penalty of 1.5)."
+        "It can miss a path that exists. With a parking slot only 1 m longer than the car it finds nothing, even though the car fits. Parallel parking also fails at some heuristic weights and cell sizes.",
+        "Paths can pass very close to obstacles, down to 5 cm on the random maps.",
+        "It minimises cost, not length, so the path it picks isn't always the shortest one.",
+        "Static maps only, one thread, and no speed or steering-rate limits."
       ],
       "nextSteps": [
-        "Reeds-Shepp analytic expansion to the goal pose (declared in the planner but not implemented yet)",
-        "Path smoothing",
-        "Load params.yaml at runtime",
-        "Use the obstacle k-d tree for collision checks",
-        "Benchmarks on more maps"
+        "Search from the goal back to the start for tight parking slots",
+        "Add a cost for driving close to obstacles"
       ],
-      "reproducibility": "Build with colcon on ROS 2 Humble with OMPL installed, then run: ros2 launch hybrid_astar astar_viz_launch.py",
-      "evidence": [{ "url": "https://github.com/kshitijSharma2204/hybrid_astar/tree/15d8cc18f59d3156b22edb8256697087486574f3", "commit": "15d8cc18f59d3156b22edb8256697087486574f3" }],
+      "reproducibility": "On Ubuntu 24.04, install the packages listed in the README, run tools/setup_venv.sh and build with CMake. tools/demo.py S2 makes the parking animation and tools/benchmark.py runs the benchmark. docs/RESULTS.md has the exact commit and command for each table.",
+      "evidence": [
+        {
+          "url": "https://github.com/kshitijSharma2204/hybrid_astar/tree/9e6d638ddc9fdab6c41c2d8ab9cae76d93dc8efa",
+          "commit": "9e6d638ddc9fdab6c41c2d8ab9cae76d93dc8efa"
+        }
+      ],
       "reviewNotes": [
-        "Rewrite against the new commit once Reeds-Shepp, smoothing and parameter loading are in. The site description already mentions smoothing and Reeds-Shepp."
+        "I ran the 43 C++ tests and planned S1 to S4 again (2026-12-25): same expansions and path lengths as docs/RESULTS.md.",
+        "Next steps are my suggestions based on the limitations in the repo; the repo has no roadmap."
       ]
     },
     {

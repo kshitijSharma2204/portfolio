@@ -34,6 +34,8 @@ interface PresentationEntry {
   displayCategory: string;
   /** Gallery image path → caption verified against the project's own repository. */
   captions?: Record<string, string>;
+  /** Full-length videos hosted elsewhere, linked from the project page. */
+  videos?: { label: string; url: string }[];
 }
 
 export interface DisplayCategory {
@@ -76,6 +78,7 @@ export interface Project extends OriginalProject {
   groupSlug: string;
   media: ProjectMedia;
   gallery: GalleryImage[];
+  videos: { label: string; url: string }[];
 }
 
 export interface ExperienceEntry {
@@ -128,6 +131,7 @@ export const projects: Project[] = (projectsJson.projects as OriginalProject[]).
       fail(`${p.id} has unknown displayCategory "${pres.displayCategory}"`),
     groupSlug: slugify(p.group),
     media: m,
+    videos: pres.videos ?? [],
     gallery: p.images.map((img) => {
       const g = media.gallery[img] ?? fail(`media.json has no gallery derivative for ${img}`);
       return { original: img, ...g, caption: pres.captions?.[img] };
@@ -204,6 +208,7 @@ export const expertiseDomains: { label: string; items: { label: string; match?: 
     label: 'Localization & Mapping',
     items: [
       { label: 'LiDAR odometry' },
+      { label: 'Loop closure' },
       { label: 'Occupancy grid mapping' },
       { label: 'Extended Kalman Filter' },
       { label: 'Sensor fusion (RTK GPS, visual odometry, IMU)', match: 'Real-Time Kinematic (RTK) GPS' },
