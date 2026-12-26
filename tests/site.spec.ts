@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import projectsJson from '../src/data/projects.json' with { type: 'json' };
 import presentationJson from '../src/data/presentation.json' with { type: 'json' };
 import caseStudiesJson from '../src/data/case-studies.json' with { type: 'json' };
+import trajectory from '../src/data/trajectory-00.json' with { type: 'json' };
 import experienceJson from '../src/data/experience.json' with { type: 'json' };
 
 const projects = projectsJson.projects;
@@ -208,6 +209,128 @@ test.describe('quick view', () => {
   });
 });
 
+test.describe('page transitions', () => {
+  // Records which named parts move between their old and new place on the page that was just opened.
+  type Win = Window & { moved?: string[] | 'none' };
+  const record = (page: Page) =>
+    page.addInitScript(() => {
+      addEventListener('pagereveal', (e) => {
+        const w = window as Window & { moved?: string[] | 'none' };
+        w.moved = undefined;
+        const vt = (e as Event & { viewTransition?: { ready: Promise<void> } | null }).viewTransition;
+        if (!vt) w.moved = 'none';
+        vt?.ready.then(
+          () => {
+            w.moved = document
+              .getAnimations()
+              .map((a) => (a.effect as KeyframeEffect).pseudoElement?.match(/^::view-transition-group\((.+)\)$/)?.[1])
+              .filter((n): n is string => Boolean(n?.startsWith('media-')));
+          },
+          () => (w.moved = 'none'),
+        );
+      });
+    });
+  // Chromium sometimes skips a transition when the machine is busy, so a skipped one is tried again.
+  // Whatever did move is returned as is, so a wrong image still fails.
+  const movedAfter = async (page: Page, setup: () => Promise<unknown>, navigate: () => Promise<unknown>) => {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await setup();
+      const before = page.url();
+      await navigate();
+      await expect(page).not.toHaveURL(before);
+      await page.waitForFunction(() => (window as Win).moved !== undefined);
+      const result = await page.evaluate(() => (window as Win).moved);
+      if (result !== 'none') return result;
+    }
+    return 'none';
+  };
+  const slam = `media-${slugOf('project-1')}`;
+  const card = (id: string) => `article[data-project="${id}"]`;
+
+  test('image names are unique on every page, also with Quick View open', async ({ page }) => {
+    const names = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('*')]
+          .filter((el) => el.getClientRects().length) // only rendered elements take part
+          .map((el) => getComputedStyle(el).getPropertyValue('view-transition-name'))
+          .filter((n) => n && n !== 'none' && n !== 'root'), // browsers name <html> "root" themselves
+      );
+    for (const path of canonicalPages) {
+      await page.goto(path);
+      const found = await names();
+      expect(new Set(found).size, path).toBe(found.length);
+    }
+    await page.goto('projects/');
+    if (!(await page.evaluate(() => CSS.supports('view-transition-name', 'a')))) return;
+    expect(await names()).toHaveLength(total + 1);
+    await page.locator(`${card('project-1')} .pcard-media`).click();
+    expect(await names()).toEqual([slam]);
+    await page.keyboard.press('Escape');
+    expect(await names()).toHaveLength(total + 1);
+  });
+
+  test.describe('in Chromium', () => {
+    test.skip(({ browserName }) => browserName !== 'chromium', 'cross-page transitions are checked in Chromium');
+
+    test('only the opened project moves, from the homepage and the projects page, and back', async ({ page }) => {
+      await record(page);
+      for (const start of ['', 'projects/?category=slam-state-estimation']) {
+        const title = page.locator(`${card('project-1')} .pcard-title a`);
+        const open = async () => {
+          await title.click();
+          await expect(page.locator('h1')).toHaveText(nameOf('project-1'));
+        };
+        expect(await movedAfter(page, () => page.goto(start), open), `open from /${start}`).toEqual([slam]);
+        const reopen = async () => {
+          await page.goto(start);
+          await open();
+        };
+        expect(await movedAfter(page, reopen, () => page.goBack()), `back to /${start}`).toEqual([slam]);
+      }
+    });
+
+    test('Quick View image grows into the project page', async ({ page }) => {
+      await record(page);
+      for (const start of ['projects/', `projects/${slugOf('project-7')}/`]) {
+        let id = '';
+        const openPreview = async () => {
+          await page.goto(start);
+          const opener = page.locator('.qv-btn').first();
+          id = (await opener.getAttribute('data-qv-open'))!;
+          await opener.click();
+        };
+        const follow = () => page.getByRole('dialog').getByRole('link', { name: 'View full project' }).click();
+        const result = await movedAfter(page, openPreview, follow);
+        await expect(page).toHaveURL(new RegExp(`/${slugOf(id)}/$`));
+        expect(result).toEqual([`media-${slugOf(id)}`]);
+      }
+    });
+
+    test('nothing flies in from the hero link, the menu or a related project', async ({ page }) => {
+      await record(page);
+      const home = () => page.goto('');
+      expect(await movedAfter(page, home, () => page.locator('.viewer-cap a').click()), 'hero link').toEqual([]);
+      const project = () => page.goto(`projects/${slugOf('project-1')}/`);
+      expect(await movedAfter(page, project, () => page.locator('.related .pcard-title a').first().click()), 'related').toEqual([]);
+      await page.setViewportSize({ width: 390, height: 844 });
+      const menu = async () => {
+        await page.getByRole('button', { name: 'Menu' }).click();
+        await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Projects' }).click();
+      };
+      expect(await movedAfter(page, home, menu), 'menu').toEqual([]);
+    });
+
+    test('reduced motion turns page transitions off', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await record(page);
+      await page.goto('projects/');
+      await page.locator(`${card('project-1')} .pcard-title a`).click();
+      await expect(page.locator('h1')).toHaveText(nameOf('project-1'));
+      expect(await page.evaluate(() => (window as Win).moved)).toBe('none');
+    });
+  });
+});
+
 test.describe('SEO and case studies', () => {
   test('branded share image on main pages; project pages keep their own; Person image is the photo', async ({ request }) => {
     const og = async (path: string) => (await (await request.get(path)).text()).match(/<meta property="og:image" content="([^"]+)"/)?.[1];
@@ -239,6 +362,191 @@ test.describe('SEO and case studies', () => {
     await expect(page.locator('#cs-evaluation tbody tr').nth(1)).toContainText('1.36');
     await expect(page.getByText('Sequence 00 trajectory from above: odometry, loop-closed and ground truth')).toBeVisible();
     await expect(page.locator('.facts a[href^="https://youtu.be/"]')).toHaveCount(2);
+  });
+});
+
+test.describe('before/after slider', () => {
+  const path = `projects/${slugOf('project-1')}/`;
+  // Where the divider actually is, as a share of the frame.
+  const split = (page: Page) =>
+    page.locator('.ba-frame').evaluate((f) => {
+      const box = f.getBoundingClientRect();
+      const line = f.querySelector('.ba-line')!.getBoundingClientRect();
+      return Math.round(((line.left + line.width / 2 - box.left) / box.width) * 100);
+    });
+  const slider = (page: Page) => page.getByRole('slider', { name: 'Compare the odometry-only and loop-closed maps' });
+
+  test('sits above the metrics table, on the SLAM page only, and starts at 50% without moving', async ({ page }) => {
+    for (const p of projects.filter((x) => x.id !== 'project-1')) {
+      await page.goto(`projects/${slugOf(p.id)}/`);
+      await expect(page.locator('.ba'), p.id).toHaveCount(0);
+    }
+    await page.goto(path);
+    await expect(page.locator('#cs-evaluation > h3 + .ba ~ .table-wrap')).toHaveCount(1);
+    await slider(page).scrollIntoViewIfNeeded();
+    await expect(page.getByText('Odometry only', { exact: true })).toBeVisible();
+    await expect(page.getByText('Loop-closed', { exact: true })).toBeVisible();
+    await expect(slider(page)).toHaveValue('50');
+    expect(await split(page)).toBe(50);
+    await page.waitForTimeout(1500);
+    await expect(slider(page)).toHaveValue('50');
+    for (const img of await page.locator('.ba img').all())
+      await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(960);
+  });
+
+  test('works with the keyboard and announces both sides', async ({ page }) => {
+    await page.goto(path);
+    await slider(page).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(slider(page)).toHaveValue('51');
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Odometry only 51%, Loop-closed 49%');
+    expect(await split(page)).toBe(51);
+    await page.keyboard.press('Home');
+    expect(await split(page)).toBe(0);
+    await page.keyboard.press('End');
+    expect(await split(page)).toBe(100);
+    await noHorizontalOverflow(page);
+  });
+
+  test('follows the mouse', async ({ page }) => {
+    await page.goto(path);
+    await page.locator('.ba-frame').evaluate((f) => f.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const box = (await page.locator('.ba-frame').boundingBox())!;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(box.x + box.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.25, y, { steps: 5 });
+    await page.mouse.up();
+    expect(Math.abs((await split(page)) - 25)).toBeLessThanOrEqual(1);
+  });
+
+  test('touch: sideways drags the handle, up and down scrolls the page', async ({ browser, browserName }) => {
+    test.skip(browserName !== 'chromium', 'real touch gestures need the Chromium protocol');
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await page.goto(new URL(path, test.info().project.use.baseURL).href);
+    await page.locator('.ba-frame').evaluate((f) => f.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const cdp = await context.newCDPSession(page);
+    const swipe = async (from: [number, number], to: [number, number]) => {
+      const at = (t: number) => [{ x: from[0] + (to[0] - from[0]) * t, y: from[1] + (to[1] - from[1]) * t }];
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+      for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(i / 10) });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    const box = (await page.locator('.ba-frame').boundingBox())!;
+    const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
+    await swipe([cx, cy], [box.x + box.width * 0.8, cy]);
+    await expect.poll(async () => Math.abs((await split(page)) - 80)).toBeLessThanOrEqual(2);
+    const before = await page.evaluate(() => scrollY);
+    await swipe([box.x + box.width * 0.4, cy], [box.x + box.width * 0.4, cy - 200]);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before + 100);
+    expect(Math.abs((await split(page)) - 80)).toBeLessThanOrEqual(2);
+    await context.close();
+  });
+
+  test.describe('without JavaScript', () => {
+    test.use({ javaScriptEnabled: false });
+    test('both images show in full, side by side or stacked on phones', async ({ page }) => {
+      for (const [width, stacked] of [[1280, false], [390, true]] as const) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(path);
+        await expect(page.locator('.ba-range')).toBeHidden();
+        await expect(page.locator('.ba-hint')).toBeHidden();
+        const [a, b] = await Promise.all(['.ba-before', '.ba-after'].map(async (s) => (await page.locator(s).boundingBox())!));
+        expect(b.y >= a.y + a.height, `stacked at ${width}px`).toBe(stacked);
+        if (!stacked) expect(b.x).toBeGreaterThanOrEqual(a.x + a.width);
+      }
+    });
+  });
+});
+
+test.describe('loop closure drawing', () => {
+  const toPoints = (path: number[][]) => path.map(([x, y]) => `${x},${-y}`).join(' ');
+  const finished = toPoints(trajectory.loopClosed);
+  const drawing = (page: Page) => page.locator('.hero [data-loop-drawing]');
+  const replay = (page: Page) => page.getByRole('button', { name: /^Replay/ });
+  // Notes every state the drawing goes through.
+  const recordStates = (page: Page) =>
+    page.addInitScript(() => {
+      const states: string[] = [];
+      Object.assign(window, { states });
+      new MutationObserver((list) => {
+        for (const m of list) states.push((m.target as HTMLElement).dataset.state!);
+      }).observe(document, { subtree: true, attributeFilter: ['data-state'] });
+    });
+  const states = (page: Page) => page.evaluate(() => (window as Window & { states?: string[] }).states);
+
+  test('plays once, stays on the loop-closed path, and can be replayed', async ({ page }) => {
+    await recordStates(page);
+    await page.goto('');
+    await drawing(page).scrollIntoViewIfNeeded();
+    await expect(drawing(page)).toHaveAttribute('data-state', 'playing');
+    await expect(page.locator('.lc-path')).not.toHaveAttribute('points', finished);
+    await expect(drawing(page)).toHaveAttribute('data-state', 'done', { timeout: 10_000 });
+    await expect(page.locator('.lc-path')).toHaveAttribute('points', finished);
+    await expect(page.locator('.lc-odometry')).toHaveAttribute('points', toPoints(trajectory.odometry));
+    await page.waitForTimeout(1000);
+    expect(await states(page)).toEqual(['playing', 'done']);
+    await replay(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(drawing(page)).toHaveAttribute('data-state', 'playing');
+    await expect(drawing(page)).toHaveAttribute('data-state', 'done', { timeout: 10_000 });
+    await expect(page.locator('.lc-path')).toHaveAttribute('points', finished);
+  });
+
+  test('waits until it is on screen', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 500 });
+    await page.goto('', { waitUntil: 'networkidle' });
+    await expect(drawing(page)).not.toHaveAttribute('data-state');
+    await expect(page.locator('.lc-path')).toHaveAttribute('points', finished);
+    await page.locator('.viewer').scrollIntoViewIfNeeded();
+    await expect(drawing(page)).toHaveAttribute('data-state', /playing|done/);
+  });
+
+  test('caption, legend and text alternative use the case study numbers', async ({ page }) => {
+    const value = (kind: string) =>
+      caseStudies.find((c) => c.projectId === 'project-1')!.evaluation!.find((m) => m.metric === `Trajectory error (ATE), seq 00, ${kind}`)!.value.toFixed(2);
+    await page.goto('');
+    await expect(page.locator('.lc-caption')).toHaveText(`Trajectory error: ${value('odometry')} m → ${value('loop-closed')} m (KITTI 00)`);
+    await expect(page.locator('.lc-legend li')).toHaveText(['Odometry', 'Loop-closed']);
+    await expect(page.getByRole('img', { name: new RegExp(`from ${value('odometry')} m to ${value('loop-closed')} m`) })).toBeVisible();
+    await expect(page.locator(`#projects article[data-project="project-1"] .pcard-media img`)).toHaveAttribute('src', /project-1-640\.webp$/);
+  });
+
+  test('Play demo replaces the drawing with the video, also while it is playing', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto('');
+    await page.locator('.hero').getByRole('button', { name: /^Play demo/ }).click();
+    await expect(drawing(page)).toHaveCount(0);
+    const video = page.locator('.hero video');
+    await expect(video).toHaveAttribute('poster', /project-1-1280\.webp$/);
+    await expect(video).toHaveAttribute('aria-label', `${nameOf('project-1')} project animation`);
+    await expect(video).toBeFocused();
+    await page.waitForTimeout(300);
+    expect(errors).toEqual([]);
+  });
+
+  test('reduced motion shows the finished drawing and never plays', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await recordStates(page);
+    await page.goto('');
+    await drawing(page).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(500);
+    expect(await states(page)).toEqual([]);
+    await expect(page.locator('.lc-path')).toHaveAttribute('points', finished);
+    await expect(replay(page)).toBeHidden();
+  });
+
+  test.describe('without JavaScript', () => {
+    test.use({ javaScriptEnabled: false });
+    test('the finished drawing, legend and caption are in the page', async ({ page }) => {
+      await page.goto('');
+      await expect(page.locator('.lc-path')).toHaveAttribute('points', finished);
+      await expect(page.locator('.lc-svg')).toBeVisible();
+      await expect(page.locator('.lc-caption')).toBeVisible();
+      await expect(page.locator('.lc-replay')).toBeHidden();
+    });
   });
 });
 

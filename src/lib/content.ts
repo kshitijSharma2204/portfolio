@@ -320,6 +320,16 @@ export interface EvidenceRef {
   commit?: string;
   note?: string;
 }
+/** Two aligned images of the same size, shown as a before/after slider above the metrics table. */
+export interface Comparison {
+  before: { src: string; label: string; alt: string };
+  after: { src: string; label: string; alt: string };
+  width: number;
+  height: number;
+  /** Accessible name of the slider. */
+  label: string;
+  caption: string;
+}
 export interface CaseStudy {
   projectId: string;
   status: 'draft' | 'approved';
@@ -328,6 +338,7 @@ export interface CaseStudy {
   pipeline?: { step: string; detail: string; source?: string }[];
   decisions?: { title: string; explanation: string; evidence: EvidenceRef[] }[];
   evaluation?: { metric: string; value: number; unit: string; protocol: string; evidence: EvidenceRef[] }[];
+  comparison?: Comparison;
   limitations?: string[];
   nextSteps?: string[];
   reproducibility?: string;

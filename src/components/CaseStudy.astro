@@ -3,6 +3,7 @@
  * Case study section on a project page, shown under the normal description.
  * Sections without content are skipped. Decisions and metrics link to the code they come from; reviewNotes stay private.
  */
+import BeforeAfter from './BeforeAfter.astro';
 import type { CaseStudy } from '../lib/content';
 
 interface Props {
@@ -95,6 +96,7 @@ const sections = [
   {c.evaluation?.length && (
     <section id="cs-evaluation" class="cs-block">
       <h3>Evaluation</h3>
+      {c.comparison && <BeforeAfter comparison={c.comparison} />}
       <div class="table-wrap">
         <table>
           <thead><tr><th scope="col">Metric</th><th scope="col">Value</th><th scope="col">Unit</th></tr></thead>

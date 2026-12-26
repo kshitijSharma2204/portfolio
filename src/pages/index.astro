@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import Icon from '../components/Icon.astro';
+import LoopClosureDrawing from '../components/LoopClosureDrawing.astro';
 import ProjectCard from '../components/ProjectCard.astro';
 import ProjectMedia from '../components/ProjectMedia.astro';
 import QuickView from '../components/QuickView.astro';
@@ -76,7 +77,11 @@ const jsonLd = {
             <span class="dots"><i></i><i></i><i></i></span>
             <span>{hero.slug}</span>
           </div>
-          <ProjectMedia project={hero} playable eager sizes="(max-width: 900px) 100vw, 580px" />
+          {hero.id === 'project-1' ? (
+            <ProjectMedia project={hero} playable><LoopClosureDrawing /></ProjectMedia>
+          ) : (
+            <ProjectMedia project={hero} playable eager sizes="(max-width: 900px) 100vw, 580px" />
+          )}
           <div class="viewer-cap">
             <a href={withBase(`projects/${hero.slug}/`)}>{hero.name} <Icon name="arrow" size={16} /></a>
             <span class="mono muted">{hero.skills.slice(0, 4).join(' · ')}</span>

@@ -1,0 +1,173 @@
+---
+/**
+ * Loop closure drawing for the homepage hero. The finished picture is in the HTML; the script below only replays how
+ * it got there: draw the odometry path, then move it onto the loop-closed one.
+ * Points come from scripts/sample-trajectories.mjs, the error numbers from the SLAM case study.
+ */
+import trajectory from '../data/trajectory-00.json';
+import { caseStudyFor } from '../lib/content';
+
+const ate = (kind: string) => {
+  const metric = `Trajectory error (ATE), seq ${trajectory.sequence}, ${kind}`;
+  const m = caseStudyFor('project-1')?.evaluation?.find((e) => e.metric === metric);
+  if (!m) throw new Error(`Loop closure drawing: "${metric}" is missing from the case study`);
+  return `${m.value.toFixed(2)} ${m.unit}`;
+};
+const before = ate('odometry');
+const after = ate('loop-closed');
+
+// Seen from above, x to the right and y up, like the trajectory plot in the gallery.
+const points = (path: number[][]) => path.map(([x, y]) => `${x},${-y}`).join(' ');
+const all = [...trajectory.odometry, ...trajectory.loopClosed];
+const xs = all.map((p) => p[0]);
+const ys = all.map((p) => -p[1]);
+const pad = 6;
+const [left, top] = [Math.min(...xs) - pad, Math.min(...ys) - pad];
+const viewBox = [left, top, Math.max(...xs) + pad - left, Math.max(...ys) + pad - top].map((v) => v.toFixed(1)).join(' ');
+const [ox, oy] = trajectory.odometry.at(-1)!;
+const [lx, ly] = trajectory.loopClosed.at(-1)!;
+const gap = Math.round(Math.hypot(ox - lx, oy - ly));
+const alt =
+  `Path of the car on KITTI sequence ${trajectory.sequence}, seen from above. With odometry only, the path has drifted ` +
+  `about ${gap} m sideways by the end of the drive. Loop closure moves it back onto the streets it already drove. ` +
+  `Position error against ground truth (RMSE) drops from ${before} to ${after}.`;
+---
+<div class="lc" data-still data-loop-drawing>
+  <svg class="lc-svg" viewBox={viewBox} preserveAspectRatio="xMaxYMid meet" role="img" aria-label={alt}>
+    <polyline class="lc-odometry" points={points(trajectory.odometry)} />
+    <polyline class="lc-path" points={points(trajectory.loopClosed)} />
+  </svg>
+  <div class="lc-side">
+    <ul class="lc-legend" aria-label="Legend">
+      <li><span class="lc-key" aria-hidden="true"></span>Odometry</li>
+      <li><span class="lc-key lc-key-loop" aria-hidden="true"></span>Loop-closed</li>
+    </ul>
+    <p class="lc-caption">
+      Trajectory error: <span>{before} → {after}</span> <span>(KITTI {trajectory.sequence})</span>
+    </p>
+    <button type="button" class="lc-replay" data-replay>Replay<span class="sr-only"> the loop closure drawing</span></button>
+  </div>
+</div>
+
+<style>
+  .lc {
+    --lc-odometry: #2a78d6;
+    --lc-loop: #c2540a;
+    --lc-faint: 0.45;
+    position: absolute;
+    inset: 0;
+  }
+  :global(:root[data-theme='dark']) .lc { --lc-odometry: #3987e5; --lc-loop: #e8710a; --lc-faint: 0.65; }
+  @media (prefers-color-scheme: dark) {
+    :global(:root:not([data-theme='light'])) .lc { --lc-odometry: #3987e5; --lc-loop: #e8710a; --lc-faint: 0.65; }
+  }
+  .lc-svg { position: absolute; top: 4%; right: 4%; width: 92%; height: 92%; }
+  .lc-svg polyline {
+    fill: none;
+    stroke-width: 2px;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .lc-odometry { stroke: var(--lc-odometry); opacity: var(--lc-faint); }
+  .lc-path { stroke: var(--lc-loop); }
+  .lc-side {
+    position: absolute;
+    top: var(--s4);
+    left: var(--s4);
+    font-size: 0.8125rem;
+    line-height: 1.4;
+  }
+  .lc-legend { list-style: none; margin: 0 0 var(--s2); padding: 0; }
+  .lc-legend li { display: flex; align-items: center; gap: var(--s2); }
+  .lc-key { width: 18px; height: 3px; border-radius: 2px; background: var(--lc-odometry); }
+  .lc-key-loop { background: var(--lc-loop); }
+  .lc-caption { margin: 0 0 var(--s2); max-width: 10.5rem; color: var(--muted); }
+  .lc-caption span { display: inline-block; color: var(--text); font-weight: 600; white-space: nowrap; }
+  .lc-replay {
+    min-height: 32px;
+    padding: 0 var(--s3);
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--text);
+    font: 600 0.75rem/1 var(--font-body);
+    cursor: pointer;
+  }
+  .lc-replay:hover { border-color: var(--accent); color: var(--accent); }
+  :global(html:not(.js)) .lc-replay { display: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .lc-replay { display: none; }
+  }
+  @media (max-width: 480px) {
+    .lc-side { top: var(--s3); font-size: 0.75rem; line-height: 1.35; }
+    .lc-legend, .lc-caption { margin-bottom: 6px; }
+    .lc-caption { max-width: 7.5rem; }
+  }
+</style>
+
+<script>
+  const DRAW = 2500;
+  const PAUSE = 400;
+  const MOVE = 800;
+
+  document.querySelectorAll<HTMLElement>('[data-loop-drawing]').forEach((root) => {
+    const path = root.querySelector<SVGPolylineElement>('.lc-path')!;
+    const parse = (el: Element) => el.getAttribute('points')!.split(' ').map((p) => p.split(',').map(Number));
+    const finished = path.getAttribute('points')!;
+    const odometry = parse(root.querySelector('.lc-odometry')!);
+    const loop = parse(path);
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const mix = (a: number[], b: number[], t: number) => a.map((v, i) => (v + (b[i] - v) * t).toFixed(1)).join();
+    let frame = 0;
+
+    const finish = () => {
+      cancelAnimationFrame(frame);
+      path.setAttribute('points', finished);
+      path.style.stroke = '';
+      root.dataset.state = 'done';
+    };
+
+    const play = () => {
+      cancelAnimationFrame(frame);
+      if (reduced.matches) return finish();
+      root.dataset.state = 'playing';
+      let start = 0;
+      const step = (now: number) => {
+        // Play demo swaps the drawing for the video.
+        if (!root.isConnected) return;
+        start ||= now;
+        const t = now - start;
+        if (t < DRAW + PAUSE) {
+          const at = Math.min(t / DRAW, 1) * (odometry.length - 1);
+          const i = Math.floor(at);
+          const tip = mix(odometry[i], odometry[Math.min(i + 1, odometry.length - 1)], at - i);
+          path.setAttribute('points', [...odometry.slice(0, i + 1).map((p) => p.join()), tip].join(' '));
+          path.style.stroke = 'var(--lc-odometry)';
+        } else if (t < DRAW + PAUSE + MOVE) {
+          const x = (t - DRAW - PAUSE) / MOVE;
+          const eased = x * x * (3 - 2 * x);
+          path.setAttribute('points', odometry.map((p, i) => mix(p, loop[i], eased)).join(' '));
+          path.style.stroke = `color-mix(in oklab, var(--lc-loop) ${(eased * 100).toFixed(0)}%, var(--lc-odometry))`;
+        } else {
+          return finish();
+        }
+        frame = requestAnimationFrame(step);
+      };
+      frame = requestAnimationFrame(step);
+    };
+
+    root.querySelector('[data-replay]')?.addEventListener('click', play);
+    reduced.addEventListener('change', () => reduced.matches && finish());
+    if (reduced.matches) return;
+    const seen = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        seen.disconnect();
+        play();
+      },
+      { threshold: 0.6 },
+    );
+    seen.observe(root);
+  });
+</script>

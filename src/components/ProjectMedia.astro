@@ -13,6 +13,8 @@ interface Props {
   showLinks?: boolean;
   eager?: boolean;
   sizes?: string;
+  /** Names the image area so it can animate to and from the matching card. Must be unique on the page. */
+  transitionName?: string;
   class?: string;
 }
 const {
@@ -21,26 +23,31 @@ const {
   showLinks = false,
   eager = false,
   sizes = '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 400px',
+  transitionName,
   class: className = '',
 } = Astro.props;
 const { poster, video, original } = project.media;
 const alt = original.animated
   ? `Frame from the ${project.name} project animation`
   : `${project.name} project image`;
+// A drawing passed in as a child takes the place of the poster until the demo is played.
+const drawing = Astro.slots.has('default');
 ---
 <figure class:list={['pm', className]}>
-  <div class="media-well">
-    <img
-      src={withBase(poster[640])}
-      srcset={`${withBase(poster[640])} 640w, ${withBase(poster[1280])} ${poster.width}w`}
-      sizes={sizes}
-      width={poster.width}
-      height={poster.height}
-      alt={alt}
-      loading={eager ? 'eager' : 'lazy'}
-      decoding="async"
-      fetchpriority={eager ? 'high' : undefined}
-    />
+  <div class="media-well" style={transitionName && `view-transition-name: ${transitionName}`}>
+    {drawing ? <slot /> : (
+      <img
+        src={withBase(poster[640])}
+        srcset={`${withBase(poster[640])} 640w, ${withBase(poster[1280])} ${poster.width}w`}
+        sizes={sizes}
+        width={poster.width}
+        height={poster.height}
+        alt={alt}
+        loading={eager ? 'eager' : 'lazy'}
+        decoding="async"
+        fetchpriority={eager ? 'high' : undefined}
+      />
+    )}
     {playable && video && (
       <button
         type="button"
@@ -50,6 +57,8 @@ const alt = original.animated
         data-webm={withBase(video.webm)}
         data-w={video.width}
         data-h={video.height}
+        data-poster={drawing ? withBase(poster[1280]) : undefined}
+        data-label={drawing ? alt.replace(/^Frame from the /, '') : undefined}
       >
         <span class="pm-play-icon"><Icon name="play" size={20} /></span>
         <span class="pm-play-text">Play demo<span class="sr-only">: {project.name} animation, {video.duration} seconds</span></span>
@@ -131,6 +140,9 @@ const alt = original.animated
     if (img) {
       video.poster = img.currentSrc || img.src;
       video.setAttribute('aria-label', img.alt.replace(/^Frame from the /, ''));
+    } else if (btn.dataset.poster) {
+      video.poster = btn.dataset.poster;
+      video.setAttribute('aria-label', btn.dataset.label ?? '');
     }
     for (const [type, src] of [['video/webm', btn.dataset.webm], ['video/mp4', btn.dataset.mp4]] as const) {
       const s = document.createElement('source');
@@ -139,6 +151,7 @@ const alt = original.animated
       video.append(s);
     }
     img?.remove();
+    well.querySelector('[data-still]')?.remove();
     btn.remove();
     well.prepend(video);
     video.play().catch(() => {});
