@@ -36,6 +36,8 @@ interface PresentationEntry {
   captions?: Record<string, string>;
   /** Full-length videos hosted elsewhere, linked from the project page. */
   videos?: { label: string; url: string }[];
+  /** Other repositories that belong to the project, besides its main link. */
+  repos?: { label: string; url: string }[];
 }
 
 export interface DisplayCategory {
@@ -79,6 +81,7 @@ export interface Project extends OriginalProject {
   media: ProjectMedia;
   gallery: GalleryImage[];
   videos: { label: string; url: string }[];
+  repos: { label: string; url: string }[];
 }
 
 export interface ExperienceEntry {
@@ -132,6 +135,7 @@ export const projects: Project[] = (projectsJson.projects as OriginalProject[]).
     groupSlug: slugify(p.group),
     media: m,
     videos: pres.videos ?? [],
+    repos: pres.repos ?? [],
     gallery: p.images.map((img) => {
       const g = media.gallery[img] ?? fail(`media.json has no gallery derivative for ${img}`);
       return { original: img, ...g, caption: pres.captions?.[img] };

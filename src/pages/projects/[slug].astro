@@ -86,6 +86,7 @@ const jsonLd = [
         <p class="lead">{p.mainDescr}</p>
         <div class="btn-row">
           <a class="btn btn-primary" href={p.link} rel="noopener"><Icon name="github" size={16} /> View source on GitHub</a>
+          {p.repos.map((r) => <a class="btn" href={r.url} rel="noopener"><Icon name="github" size={16} /> {r.label} source</a>)}
           <a class="btn" href={withBase('projects/')}>All projects</a>
         </div>
       </header>
@@ -110,7 +111,7 @@ const jsonLd = [
             <ul class="tags">{p.skills.map((s) => <li class="tag">{s}</li>)}</ul>
             <dl>
               <div><dt>Category</dt><dd><a href={`${withBase('projects/')}?category=${p.category.key}`}>{p.category.label}</a></dd></div>
-              <div><dt>Source</dt><dd><a href={p.link} rel="noopener">{p.link.replace('https://github.com/', '')}</a></dd></div>
+              <div><dt>Source</dt><dd><a href={p.link} rel="noopener">{p.link.replace('https://github.com/', '')}</a></dd>{p.repos.map((r) => <dd><a href={r.url} rel="noopener">{r.url.replace('https://github.com/', '')}</a></dd>)}</div>
               {p.videos.length > 0 && (
                 <div><dt>Videos</dt>{p.videos.map((v) => <dd><a href={v.url} rel="noopener">{v.label} (YouTube)</a></dd>)}</div>
               )}

@@ -1,14 +1,17 @@
 {
-  "sourceCommit": "316a10c00191e824d05554e51c2ce20041362574",
-  "takenAt": "2026-11-27T00:18:36.037Z",
+  "sourceCommit": "474adc5cca3e0d477e47e1fcd2aeca9b0fade73b",
+  "takenAt": "2026-12-26T01:22:48.297Z",
   "projects": {
     "project-1": {
       "title": "LiDAR Odometry & SLAM Stack",
-      "mainDescr": "LiDAR odometry in C++ on KITTI: KISS-ICP-style scan-to-map registration, scored against ground truth and replayed live in an Open3D viewer.",
-      "description": "I'm building this C++ pipeline to behave like a real sensor stack rather than a batch script. A producer thread replays KITTI LiDAR scans at their original timing into a fixed-size queue, so if the consumer falls behind, the reader waits instead of piling scans up in memory. Each scan is deskewed using velocities integrated from the OXTS data, then registered against a voxel hash map with KISS-ICP-style ICP: an adaptive correspondence threshold and Gauss-Newton updates, with the work split across a thread pool that stays alive between iterations. I score the trajectory against KITTI ground truth with relative pose error, plot the per-step translation and rotation error against the mean and RMSE in Python, and can watch a run in an Open3D viewer that shows the accumulated map, the raw scans or the dense map from several camera modes.",
-      "image": "/assets/projects/lidar_odometry_and_map_visualized_00.gif",
+      "mainDescr": "LiDAR SLAM in C++ on KITTI, without ROS. KISS-ICP-style odometry plus loop closure, which cuts the trajectory error on sequence 00 from 5.19 m to 1.36 m.",
+      "description": "I built this C++ pipeline to behave like a real sensor stack rather than a batch script. A producer thread replays KITTI LiDAR scans at their original timing into a fixed-size queue, so if the consumer falls behind, the reader waits instead of piling scans up in memory. Each scan is filtered and registered against a voxel hash map with KISS-ICP-style ICP: an adaptive correspondence threshold and Gauss-Newton updates, with the work split across a thread pool that stays alive between iterations.\n\nOdometry alone drifts, so after the drive a back end looks for places the car has visited before. It finds them with Scan Context descriptors, checks each match with ICP, and corrects the whole trajectory and map with a pose graph I wrote on top of Eigen and Sophus. Against KITTI ground truth, the absolute trajectory error drops from 5.19 m to 1.36 m on sequence 00 and from 2.74 m to 0.79 m on sequence 05. An Open3D viewer plays back a run and shows the map snapping into place when the loops close.",
+      "image": "/assets/projects/slam_loop_closure_00.gif",
       "images": [
-        "/assets/projects/gt_vs_kiss_icp_00.png",
+        "/assets/projects/slam_loop_closure_map_00.png",
+        "/assets/projects/slam_trajectory_00.png",
+        "/assets/projects/slam_loop_closure_map_05.png",
+        "/assets/projects/slam_trajectory_05.png",
         "/assets/projects/evaluation_metrics_00.png",
         "/assets/projects/lidar_odometry_and_map_visualized_00_1.png",
         "/assets/projects/lidar_odometry_and_map_visualized_00_2.png",
@@ -26,6 +29,12 @@
         "KISS-ICP",
         "Point Cloud Registration",
         "ICP",
+        "Loop Closure",
+        "Scan Context",
+        "Pose Graph Optimization",
+        "Eigen",
+        "Sophus",
+        "GoogleTest",
         "Open3D",
         "KITTI Dataset",
         "Python"
@@ -33,9 +42,12 @@
       "slug": "lidar-odometry-slam-stack",
       "featuredRank": 1,
       "media": {
-        "/assets/projects/lidar_odometry_and_map_visualized_00.gif": "391866ab555ec3d64c5f22d10e86e0d9d837462f2031eb2b6bdaed5c020801e2",
-        "/assets/projects/gt_vs_kiss_icp_00.png": "d5c773d95eaab4f4e82b75d997c7e5cb874a4c094afe86177a9417d0cbdb0c5a",
-        "/assets/projects/evaluation_metrics_00.png": "33bf3b1236431efcb6aa73bb06efdcaa9bea04c9d9c5bf4a86be8ec5dc58ee68",
+        "/assets/projects/slam_loop_closure_00.gif": "7b222b09f99f9cdb19c8fec7771faec05fe6f488c5eb72aacda4a6eef161e29f",
+        "/assets/projects/slam_loop_closure_map_00.png": "a6ae65aff07839f0ab94865d39d736a4412a3baa44f42668ea2a7af98a1a6e3f",
+        "/assets/projects/slam_trajectory_00.png": "b39c7632f220365e1263526c90c325a4e5ebfdf485fc24767e349e12a4df08fe",
+        "/assets/projects/slam_loop_closure_map_05.png": "1fe13a4c5c0fdb9a34da338d0c1bd1792c739d9e8b17fea8fa42693ee2d9b9cc",
+        "/assets/projects/slam_trajectory_05.png": "0a29d0da3d99624e6c5d005c1f9360266134001d71c9c95f7b3d9476a8fb98a8",
+        "/assets/projects/evaluation_metrics_00.png": "871c790d36f858db7ed4c1d111f7a0a39c9f6e56e08dcf52dfb01bbd33c6a068",
         "/assets/projects/lidar_odometry_and_map_visualized_00_1.png": "cb9f3828d71e18d41e815259f469d0c065d749d7952e68f08092648dbbc16a7e",
         "/assets/projects/lidar_odometry_and_map_visualized_00_2.png": "3c617421db9c2f226ce0ef8663f8823aee5bb4f465d7998469a2093cc5df8427",
         "/assets/projects/lidar_odometry_and_map_visualized_00_3.png": "8f1470c7d8c439fb0d598c115ba0d2a525af6cd31a9f57cdc27f0311c972a3b8",
@@ -45,8 +57,8 @@
     },
     "project-2": {
       "title": "3D Scene Reconstruction",
-      "mainDescr": "My own NeRF in PyTorch, trained on the Blender LEGO scene. It scores 31.20 dB PSNR averaged over all 200 test views, trained in fp32 on a 6 GB laptop GPU.",
-      "description": "Two ways of getting 3D out of 2D images. The first is a Structure-from-Motion pipeline that recovers camera poses and 3D points from ordinary photos: SIFT features, RANSAC, the fundamental and essential matrices, pose recovery, triangulation, PnP and bundle adjustment. The second is NeRF, which I implemented in PyTorch and trained on the synthetic LEGO scene to render it from new viewpoints. The current model reaches 31.20 dB PSNR and 0.9615 SSIM averaged over all 200 test views. It trained for 200,000 steps (about seven and a half hours) on my laptop's RTX 3060, all in fp32.",
+      "mainDescr": "My own NeRF in PyTorch (31.20 dB PSNR over 200 test views, trained on a laptop GPU) and a structure-from-motion pipeline for real photos (0.37 px mean error).",
+      "description": "Two ways of getting 3D out of 2D images. The first is a Structure-from-Motion pipeline that recovers camera poses and 3D points from ordinary photos: SIFT features, RANSAC, the fundamental and essential matrices, pose recovery, triangulation, PnP and bundle adjustment. On five photos of a building it places all five cameras and 1,761 points, with a mean reprojection error of 0.37 px. The second is NeRF, which I implemented in PyTorch and trained on the synthetic LEGO scene to render it from new viewpoints. The current model reaches 31.20 dB PSNR and 0.9615 SSIM averaged over all 200 test views. It trained for 200,000 steps (about seven and a half hours) on my laptop's RTX 3060, all in fp32.",
       "image": "/assets/projects/nerf_lego_v2.gif",
       "images": [
         "/assets/projects/nerf_lego_v2_r160.png",
@@ -54,7 +66,10 @@
         "/assets/projects/nerf_lego_v2_r162.png",
         "/assets/projects/nerf_lego_v2_r178.png",
         "/assets/projects/nerf_lego_v2_r193.png",
-        "/assets/projects/nerf_lego_v2_r81.png"
+        "/assets/projects/nerf_lego_v2_r81.png",
+        "/assets/projects/sfm_reconstruction.png",
+        "/assets/projects/sfm_epipolar_lines_1_2.jpg",
+        "/assets/projects/sfm_reprojection_errors_5.jpg"
       ],
       "link": "https://github.com/kshitijSharma2204/NERF-Project",
       "group": "Computer Vision",
@@ -79,15 +94,22 @@
         "/assets/projects/nerf_lego_v2_r162.png": "5f955d5c0ca7593a1d9f1dbd05db486b189135a185e9eed1fab2b9abeaaf3c02",
         "/assets/projects/nerf_lego_v2_r178.png": "8a5391de8b94e3ab0dd160f1ff650ad510b0d5075fd7b42e826ed57f6e3ed2cd",
         "/assets/projects/nerf_lego_v2_r193.png": "4a69cd8b7b8e074fabc46df04933b4015994928c44c1ccbdad55039db94c6998",
-        "/assets/projects/nerf_lego_v2_r81.png": "b93dd8cdd067eda6ff3b7f88a81385f85c3ddffb3a7bafdaba9b0e4d7683098a"
+        "/assets/projects/nerf_lego_v2_r81.png": "b93dd8cdd067eda6ff3b7f88a81385f85c3ddffb3a7bafdaba9b0e4d7683098a",
+        "/assets/projects/sfm_reconstruction.png": "a1cc1266b355e2b10afaf6f5699b30e48a5119f4b99ecf743d7678baf54efd59",
+        "/assets/projects/sfm_epipolar_lines_1_2.jpg": "e369da235455048cf003987c153d19918b85092c3e477ea6f6c6c4a6418c73f4",
+        "/assets/projects/sfm_reprojection_errors_5.jpg": "0d03ea53c6506c3b76b31b9976389da50390eb8ef7829dc0d69a1a56502bd596"
       }
     },
     "project-3": {
       "title": "KITTI Semantic Segmentation",
-      "mainDescr": "A UNet I wrote in PyTorch for pixel-wise semantic segmentation of KITTI street scenes, with scripts for training and inference.",
-      "description": "Semantic segmentation of KITTI driving scenes with a UNet written from scratch in PyTorch. I wrote the dataset class with Albumentations augmentation, a training loop that tracks validation loss and mean IoU, and an inference script that saves side-by-side comparisons, overlays on the input image and colour-coded masks.",
-      "image": "/assets/projects/semantic_segmentation_inference.gif",
-      "images": [],
+      "mainDescr": "A UNet I wrote in PyTorch and trained from scratch on 160 KITTI images. It gets 0.400 mIoU over the 19 Cityscapes classes on 40 held-out images.",
+      "description": "Semantic segmentation of KITTI street scenes with a UNet I wrote from scratch in PyTorch. The first version trained on all 34 KITTI label IDs with the images squashed to 256×512. For the second one I switched to the 19 classes that are actually scored, kept KITTI's wide image shape (352×1184) with random scaling and crops, and used AdamW with warm-up and a poly learning-rate decay. I also wrote an evaluation script that scores a checkpoint the standard way, with one confusion matrix over the whole validation set. On 40 held-out images the last v2 checkpoint gets 0.400 mIoU, up from 0.364 for v1 scored the same way. Training v2 for 600 epochs took about four and a half hours on my laptop's RTX 3060.",
+      "image": "/assets/projects/semantic_segmentation_v2_drive_0018.gif",
+      "images": [
+        "/assets/projects/semantic_segmentation_v2_val_median.png",
+        "/assets/projects/semantic_segmentation_v2_test_000079.png",
+        "/assets/projects/semantic_segmentation_v2_training_curves.png"
+      ],
       "link": "https://github.com/kshitijSharma2204/semantic-segmentation",
       "group": "Computer Vision",
       "skills": [
@@ -105,7 +127,10 @@
       "slug": "kitti-semantic-segmentation",
       "featuredRank": 4,
       "media": {
-        "/assets/projects/semantic_segmentation_inference.gif": "de5ca57ce0d41db2246001c7066e6463d84d8638196fb407ac00695afb3ef863"
+        "/assets/projects/semantic_segmentation_v2_drive_0018.gif": "97835c4fe32fdfef82b0dddf841fc93e356930227055fa678f998cf630a18ef1",
+        "/assets/projects/semantic_segmentation_v2_val_median.png": "563d9a6e3d2e73914d33fb42c61e3af9f18e16797885c88c8f806565c57c5815",
+        "/assets/projects/semantic_segmentation_v2_test_000079.png": "fa11015ec48ce4501b2a382c17c6aed90a7026386b6831ee54e1422be9191879",
+        "/assets/projects/semantic_segmentation_v2_training_curves.png": "6035ce783b16d5f5c2d83435e87e69dd4ee2cb7b48d51f9911a67bfd76ca786a"
       }
     },
     "project-4": {
@@ -144,30 +169,42 @@
     },
     "project-5": {
       "title": "Hybrid A*",
-      "mainDescr": "A small Hybrid A* planner for ROS 2 that finds smooth, collision-free paths a car can actually drive. The planner is C++ and the visualization is Python.",
-      "description": "A Hybrid A* planning package for ROS 2 Humble. One node publishes an occupancy map along with the start and goal poses. The C++ planner searches over position and heading using forward and reverse motion primitives, guided by a heuristic, and smooths the resulting path so it stays within the car's turning limits. A Python node then animates the planned path.",
-      "image": "/assets/projects/hybrid-a-star-main.gif",
+      "mainDescr": "A Hybrid A* planner in C++ with Python bindings. It plans paths a car can actually drive, can parallel park, and solves all 50 of my random test maps.",
+      "description": "A path planner for a car-like vehicle on an occupancy grid. The planner is a plain C++ library that I call from Python through pybind11 to plot and animate the search. It searches over position and heading with forward and reverse motion primitives, guided by the larger of two estimates: the distance around obstacles and the length of a Reeds-Shepp curve. Along the way it tries to connect straight to the goal with a Reeds-Shepp curve, so the path ends exactly on the goal pose. The path is then shortened and smoothed while staying collision-free and within 5% of the car's tightest turn.\n\nThe first version was a ROS 2 package, but ROS only carried the finished path to a Python script, so I dropped it. That version stopped up to half a metre from the goal, couldn't parallel park and solved 39 of the 50 random maps. The new one solves all 50, with a median search time of about 30 ms.",
+      "image": "/assets/projects/hybrid_astar_v2_parking.gif",
       "images": [
-        "/assets/projects/hybrid-a-star-main.gif"
+        "/assets/projects/hybrid_astar_v2_s1_before_after.png",
+        "/assets/projects/hybrid_astar_v2_s4_maze.png",
+        "/assets/projects/hybrid_astar_v2_s5_overview.png",
+        "/assets/projects/hybrid_astar_v2_weights.png"
       ],
       "link": "https://github.com/kshitijSharma2204/hybrid_astar",
       "group": "Planning and Control",
       "skills": [
         "C++",
-        "ROS 2",
+        "Python",
+        "pybind11",
+        "CMake",
         "Hybrid A*",
         "Path Planning",
-        "Occupancy Grids",
+        "Reeds-Shepp Curves",
         "Heuristic Search",
         "Motion Primitives",
-        "Reeds–Shepp Smoothing",
-        "Real-Time Visualization",
-        "Matplotlib Animation"
+        "Collision Checking",
+        "Path Smoothing",
+        "Occupancy Grids",
+        "OMPL",
+        "GoogleTest",
+        "Matplotlib"
       ],
       "slug": "hybrid-a-star",
       "featuredRank": 3,
       "media": {
-        "/assets/projects/hybrid-a-star-main.gif": "7c68ba6234e8cbef2a68adfd2d72edd56ab124debfec28f21fb21240ee37f78b"
+        "/assets/projects/hybrid_astar_v2_parking.gif": "d09a9283b94adf0ccaa1406147f0277ab077954f601d6cb5f5101fdf4263c9f0",
+        "/assets/projects/hybrid_astar_v2_s1_before_after.png": "892457d8a54d099c3f5ae493a12588f2d08ac55c06d316a9bece387fb46bc6c6",
+        "/assets/projects/hybrid_astar_v2_s4_maze.png": "03dfb70bcd890a79f7e92e968ea352d4c1921c0666a8d230a98d3cf2fdfbd1f2",
+        "/assets/projects/hybrid_astar_v2_s5_overview.png": "692b78a3cc5756fa5ecc521f6fdc98fc830306ab18bba92cb1d425aa696b560d",
+        "/assets/projects/hybrid_astar_v2_weights.png": "8862273ad9fe64fd0227d0e0023ddff24b42795ec3129c449ff06ddb930d30ca"
       }
     },
     "project-6": {

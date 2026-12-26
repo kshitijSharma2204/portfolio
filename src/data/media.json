@@ -449,6 +449,27 @@
       "bytes": 14876,
       "originalBytes": 99925
     },
+    "/assets/projects/sfm_reconstruction.png": {
+      "src": "/media/gallery/sfm_reconstruction-1200.webp",
+      "width": 1200,
+      "height": 600,
+      "bytes": 36946,
+      "originalBytes": 255840
+    },
+    "/assets/projects/sfm_epipolar_lines_1_2.jpg": {
+      "src": "/media/gallery/sfm_epipolar_lines_1_2-1200.webp",
+      "width": 1200,
+      "height": 450,
+      "bytes": 91432,
+      "originalBytes": 384080
+    },
+    "/assets/projects/sfm_reprojection_errors_5.jpg": {
+      "src": "/media/gallery/sfm_reprojection_errors_5-1200.webp",
+      "width": 800,
+      "height": 600,
+      "bytes": 73568,
+      "originalBytes": 193113
+    },
     "/assets/projects/semantic_segmentation_v2_val_median.png": {
       "src": "/media/gallery/semantic_segmentation_v2_val_median-1200.webp",
       "width": 669,
