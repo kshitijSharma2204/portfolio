@@ -1,0 +1,143 @@
+---
+/**
+ * Before/after slider: two aligned images on top of each other, split by a real range input, so mouse, touch and
+ * keyboard all work. Without JavaScript both images show side by side (stacked on phones).
+ */
+import { withBase, type Comparison } from '../lib/content';
+
+interface Props {
+  comparison: Comparison;
+}
+const { before, after, width, height, label, caption } = Astro.props.comparison;
+const START = 50;
+---
+<figure class="ba">
+  <div class="ba-frame" data-ba style={`--ba-ratio: ${width} / ${height}; --ba-pos: ${START}%`}>
+    {[before, after].map((view, i) => (
+      <div class:list={['ba-view', i === 0 ? 'ba-before' : 'ba-after']}>
+        <img src={withBase(view.src)} width={width} height={height} alt={view.alt} loading="lazy" decoding="async" />
+        <span class="ba-label">{view.label}</span>
+      </div>
+    ))}
+    <span class="ba-line" aria-hidden="true"></span>
+    <input
+      class="ba-range"
+      type="range"
+      min="0"
+      max="100"
+      value={START}
+      autocomplete="off"
+      aria-label={label}
+      aria-valuetext={`${before.label} ${START}%, ${after.label} ${100 - START}%`}
+      data-before={before.label}
+      data-after={after.label}
+    />
+  </div>
+  <figcaption>{caption}<span class="ba-hint"> Drag the handle to compare.</span></figcaption>
+</figure>
+
+<style>
+  .ba { margin: 0 0 var(--s5); }
+  .ba figcaption { font-size: 0.875rem; color: var(--muted); margin-top: var(--s2); max-width: 72ch; }
+
+  :global(html:not(.js)) .ba-hint { display: none; }
+
+  /* Without JavaScript: both images in full. */
+  .ba-frame { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
+  .ba-view { position: relative; overflow: hidden; border-radius: var(--radius-sm); background: var(--well); }
+  .ba-view img { width: 100%; height: auto; aspect-ratio: var(--ba-ratio); }
+  .ba-label {
+    position: absolute;
+    top: var(--s3);
+    left: var(--s3);
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: rgb(11 17 32 / 0.85);
+    color: #fff;
+    font: 600 0.8125rem/1 var(--font-body);
+  }
+  .ba-line, .ba-range { display: none; }
+  @media (max-width: 640px) {
+    .ba-frame { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  /* With JavaScript: stacked, with the second image cut off at the handle. */
+  :global(html.js) .ba-frame {
+    display: block;
+    position: relative;
+    aspect-ratio: var(--ba-ratio);
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  :global(html.js) .ba-view { position: absolute; inset: 0; border-radius: 0; }
+  :global(html.js) .ba-view img { height: 100%; object-fit: cover; }
+  :global(html.js) .ba-after { clip-path: inset(0 0 0 var(--ba-pos)); }
+  :global(html.js) .ba-after .ba-label { left: auto; right: var(--s3); }
+  :global(html.js) .ba-line {
+    display: block;
+    position: absolute;
+    inset-block: 0;
+    left: var(--ba-pos);
+    width: 2px;
+    margin-left: -1px;
+    background: #fff;
+    box-shadow: 0 0 0 1px rgb(11 17 32 / 0.5);
+    pointer-events: none;
+  }
+  .ba-line::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 44px;
+    height: 44px;
+    transform: translate(-50%, -50%);
+    border: 2px solid #0b1120;
+    border-radius: 50%;
+    background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230b1120' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 7-5 5 5 5M15 7l5 5-5 5'/%3E%3C/svg%3E") center / 24px no-repeat;
+  }
+  /* Half a handle wider than the frame on each side, so the middle of the handle always sits on the line. */
+  :global(html.js) .ba-range {
+    --thumb: 44px;
+    display: block;
+    position: absolute;
+    top: 0;
+    left: calc(var(--thumb) / -2);
+    width: calc(100% + var(--thumb));
+    height: 100%;
+    margin: 0;
+    appearance: none;
+    background: transparent;
+    cursor: ew-resize;
+    touch-action: pan-y;
+    outline: none;
+  }
+  /* The real handle is an invisible full-height strip, so it can be grabbed anywhere along the line. */
+  .ba-range::-webkit-slider-runnable-track { height: 100%; background: transparent; }
+  .ba-range::-moz-range-track { height: 100%; background: transparent; }
+  .ba-range::-webkit-slider-thumb { appearance: none; width: var(--thumb); height: 100%; background: transparent; border: 0; }
+  .ba-range::-moz-range-thumb { width: var(--thumb); height: 100%; background: transparent; border: 0; }
+  .ba-frame:has(.ba-range:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+</style>
+
+<script>
+  document.querySelectorAll<HTMLElement>('[data-ba]').forEach((frame) => {
+    const range = frame.querySelector<HTMLInputElement>('.ba-range')!;
+    const update = () => {
+      const v = Number(range.value);
+      frame.style.setProperty('--ba-pos', `${v}%`);
+      range.setAttribute('aria-valuetext', `${range.dataset.before} ${v}%, ${range.dataset.after} ${100 - v}%`);
+    };
+    range.addEventListener('input', update);
+    // Touching the image to scroll past it would leave the handle under the finger. Put it back once the browser
+    // takes over the gesture for scrolling.
+    let start = range.value;
+    range.addEventListener('pointerdown', () => (start = range.value));
+    range.addEventListener('pointercancel', () => {
+      range.value = start;
+      update();
+    });
+    update();
+  });
+</script>

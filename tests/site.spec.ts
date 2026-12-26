@@ -364,6 +364,101 @@ test.describe('SEO and case studies', () => {
   });
 });
 
+test.describe('before/after slider', () => {
+  const path = `projects/${slugOf('project-1')}/`;
+  // Where the divider actually is, as a share of the frame.
+  const split = (page: Page) =>
+    page.locator('.ba-frame').evaluate((f) => {
+      const box = f.getBoundingClientRect();
+      const line = f.querySelector('.ba-line')!.getBoundingClientRect();
+      return Math.round(((line.left + line.width / 2 - box.left) / box.width) * 100);
+    });
+  const slider = (page: Page) => page.getByRole('slider', { name: 'Compare the odometry-only and loop-closed maps' });
+
+  test('sits above the metrics table, on the SLAM page only, and starts at 50% without moving', async ({ page }) => {
+    for (const p of projects.filter((x) => x.id !== 'project-1')) {
+      await page.goto(`projects/${slugOf(p.id)}/`);
+      await expect(page.locator('.ba'), p.id).toHaveCount(0);
+    }
+    await page.goto(path);
+    await expect(page.locator('#cs-evaluation > h3 + .ba ~ .table-wrap')).toHaveCount(1);
+    await slider(page).scrollIntoViewIfNeeded();
+    await expect(page.getByText('Odometry only', { exact: true })).toBeVisible();
+    await expect(page.getByText('Loop-closed', { exact: true })).toBeVisible();
+    await expect(slider(page)).toHaveValue('50');
+    expect(await split(page)).toBe(50);
+    await page.waitForTimeout(1500);
+    await expect(slider(page)).toHaveValue('50');
+    for (const img of await page.locator('.ba img').all())
+      await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(960);
+  });
+
+  test('works with the keyboard and announces both sides', async ({ page }) => {
+    await page.goto(path);
+    await slider(page).focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(slider(page)).toHaveValue('51');
+    await expect(slider(page)).toHaveAttribute('aria-valuetext', 'Odometry only 51%, Loop-closed 49%');
+    expect(await split(page)).toBe(51);
+    await page.keyboard.press('Home');
+    expect(await split(page)).toBe(0);
+    await page.keyboard.press('End');
+    expect(await split(page)).toBe(100);
+    await noHorizontalOverflow(page);
+  });
+
+  test('follows the mouse', async ({ page }) => {
+    await page.goto(path);
+    await page.locator('.ba-frame').evaluate((f) => f.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const box = (await page.locator('.ba-frame').boundingBox())!;
+    const y = box.y + box.height / 2;
+    await page.mouse.move(box.x + box.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * 0.25, y, { steps: 5 });
+    await page.mouse.up();
+    expect(Math.abs((await split(page)) - 25)).toBeLessThanOrEqual(1);
+  });
+
+  test('touch: sideways drags the handle, up and down scrolls the page', async ({ browser, browserName }) => {
+    test.skip(browserName !== 'chromium', 'real touch gestures need the Chromium protocol');
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    await page.goto(new URL(path, test.info().project.use.baseURL).href);
+    await page.locator('.ba-frame').evaluate((f) => f.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const cdp = await context.newCDPSession(page);
+    const swipe = async (from: [number, number], to: [number, number]) => {
+      const at = (t: number) => [{ x: from[0] + (to[0] - from[0]) * t, y: from[1] + (to[1] - from[1]) * t }];
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+      for (let i = 1; i <= 10; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(i / 10) });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    const box = (await page.locator('.ba-frame').boundingBox())!;
+    const [cx, cy] = [box.x + box.width / 2, box.y + box.height / 2];
+    await swipe([cx, cy], [box.x + box.width * 0.8, cy]);
+    await expect.poll(async () => Math.abs((await split(page)) - 80)).toBeLessThanOrEqual(2);
+    const before = await page.evaluate(() => scrollY);
+    await swipe([box.x + box.width * 0.4, cy], [box.x + box.width * 0.4, cy - 200]);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(before + 100);
+    expect(Math.abs((await split(page)) - 80)).toBeLessThanOrEqual(2);
+    await context.close();
+  });
+
+  test.describe('without JavaScript', () => {
+    test.use({ javaScriptEnabled: false });
+    test('both images show in full, side by side or stacked on phones', async ({ page }) => {
+      for (const [width, stacked] of [[1280, false], [390, true]] as const) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(path);
+        await expect(page.locator('.ba-range')).toBeHidden();
+        await expect(page.locator('.ba-hint')).toBeHidden();
+        const [a, b] = await Promise.all(['.ba-before', '.ba-after'].map(async (s) => (await page.locator(s).boundingBox())!));
+        expect(b.y >= a.y + a.height, `stacked at ${width}px`).toBe(stacked);
+        if (!stacked) expect(b.x).toBeGreaterThanOrEqual(a.x + a.width);
+      }
+    });
+  });
+});
+
 test.describe('media budget', () => {
   test('no GIF is downloaded on page load, and playing a demo uses the video derivative', async ({ page }) => {
     const gifs: string[] = [];

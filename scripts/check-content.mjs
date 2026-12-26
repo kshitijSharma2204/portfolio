@@ -90,6 +90,14 @@ for (const c of caseStudies) {
     check(typeof m.value === 'number' && Number.isFinite(m.value), `${tag}: metric "${m.metric}" value must be a number`);
     check(m.unit && m.protocol && m.evidence?.length, `${tag}: metric "${m.metric}" needs unit, protocol and evidence`);
   }
+  if (c.comparison) {
+    for (const v of [c.comparison.before, c.comparison.after]) {
+      check(v?.label && v.alt, `${tag}: comparison images need a label and alt text`);
+      check(v?.src && existsSync(join(root, 'public', v.src)), `${tag}: comparison image missing: ${v?.src}`);
+    }
+    check(c.comparison.label && c.comparison.caption, `${tag}: comparison needs a label and a caption`);
+    check(c.evaluation?.length, `${tag}: comparison is shown in the evaluation section, which is empty`);
+  }
 }
 check(new Set(caseStudies.map((c) => c.projectId)).size === caseStudies.length, 'duplicate case study projectId');
 

@@ -134,6 +134,22 @@
           ]
         }
       ],
+      "comparison": {
+        "before": {
+          "src": "/media/compare/slam-map-00-odometry.webp",
+          "label": "Odometry only",
+          "alt": "Map with odometry only: the same street shows up twice, side by side and in different colors, because the second pass drifted away from the first."
+        },
+        "after": {
+          "src": "/media/compare/slam-map-00-loop-closed.webp",
+          "label": "Loop-closed",
+          "alt": "The same place after loop closure: both passes line up as one street at one height."
+        },
+        "width": 960,
+        "height": 487,
+        "label": "Compare the odometry-only and loop-closed maps",
+        "caption": "Sequence 00 map where odometry had drifted most. Color is height, so two colors on one street mean vertical drift."
+      },
       "evaluation": [
         {
           "metric": "Trajectory error (ATE), seq 00, odometry",

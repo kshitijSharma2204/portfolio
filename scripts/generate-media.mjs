@@ -3,6 +3,7 @@
 //   posters  : public/media/posters/<id>-{640,1280}.webp   (still frame of the card/hero image)
 //   og       : public/media/og/<id>.jpg                   (1200x630 share image, letterboxed, never cropped)
 //   video    : public/media/video/<id>.{mp4,webm}          (only when the original is an animated GIF)
+//   compare  : public/media/compare/slam-map-00-*.webp     (the two halves used by the before/after slider)
 //   gallery  : public/media/gallery/<name>-1200.webp       (for every image in a project's `images` array)
 //
 // Writes src/data/media.json with dimensions + byte sizes so pages can set width/height and label downloads.
@@ -97,6 +98,16 @@ for (const p of projects) {
     manifest.gallery[img] = { src: `/${out}`, width: gi.width, height: gi.height, bytes: size(out),
       originalBytes: statSync(gsrc).size };
   }
+}
+
+// Before/after slider on the SLAM page: both halves of the sequence 00 map, without the white gap between them
+// (columns 960-967) and the strip with the labels (the top 53 rows).
+mkdirSync(join(pub, 'media', 'compare'), { recursive: true });
+current = 'project-1';
+for (const [name, x] of [['odometry', 0], ['loop-closed', 968]]) {
+  make(`media/compare/slam-map-00-${name}.webp`, (out) =>
+    ff(['-i', join(pub, 'assets/projects/slam_loop_closure_map_00.png'), '-frames:v', '1', '-vf', `crop=960:487:${x}:53`,
+      '-c:v', 'libwebp', '-quality', '80', out]));
 }
 
 // Skill icons listed in public/assets/skills/skills-manifest.json → 128px-tall WebP derivatives.
