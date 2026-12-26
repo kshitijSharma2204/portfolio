@@ -302,6 +302,7 @@ a:hover { color: var(--accent-hover); }
 }
 .site-header { view-transition-name: site-header; }
 ::view-transition-group(site-header) { z-index: 1; }
+::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0.45s; }
 .related .pcard-media { view-transition-name: none !important; }
 /* Set by the script in BaseLayout on images that shouldn't animate for the current navigation. */
 [data-vt-skip] { view-transition-name: none !important; }
