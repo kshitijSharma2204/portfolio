@@ -180,6 +180,50 @@
           ]
         },
         {
+          "metric": "Mean revisit error, seq 00, odometry",
+          "value": 7.97,
+          "unit": "m",
+          "protocol": "Difference between the estimated and true relative pose at places the car visited twice, averaged.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/b1f4eab428793d8ca0fc7f7e6a762a8e76031241/README.md#loop-closure"
+            }
+          ]
+        },
+        {
+          "metric": "Mean revisit error, seq 00, loop-closed",
+          "value": 0.78,
+          "unit": "m",
+          "protocol": "Difference between the estimated and true relative pose at places the car visited twice, averaged.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/b1f4eab428793d8ca0fc7f7e6a762a8e76031241/README.md#loop-closure"
+            }
+          ]
+        },
+        {
+          "metric": "Mean revisit error, seq 05, odometry",
+          "value": 4.51,
+          "unit": "m",
+          "protocol": "Difference between the estimated and true relative pose at places the car visited twice, averaged.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/b1f4eab428793d8ca0fc7f7e6a762a8e76031241/README.md#loop-closure"
+            }
+          ]
+        },
+        {
+          "metric": "Mean revisit error, seq 05, loop-closed",
+          "value": 0.23,
+          "unit": "m",
+          "protocol": "Difference between the estimated and true relative pose at places the car visited twice, averaged.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/b1f4eab428793d8ca0fc7f7e6a762a8e76031241/README.md#loop-closure"
+            }
+          ]
+        },
+        {
           "metric": "Translation drift, seq 00, loop-closed",
           "value": 0.693,
           "unit": "%",
@@ -202,6 +246,28 @@
           ]
         },
         {
+          "metric": "Rotation drift, seq 00, loop-closed",
+          "value": 0.343,
+          "unit": "deg/100 m",
+          "protocol": "KITTI segment drift in rotation, over the same 100 to 800 m segments as translation drift.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/b1f4eab428793d8ca0fc7f7e6a762a8e76031241/README.md#loop-closure"
+            }
+          ]
+        },
+        {
+          "metric": "Rotation drift, seq 05, loop-closed",
+          "value": 0.279,
+          "unit": "deg/100 m",
+          "protocol": "KITTI segment drift in rotation, over the same 100 to 800 m segments as translation drift.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/b1f4eab428793d8ca0fc7f7e6a762a8e76031241/README.md#loop-closure"
+            }
+          ]
+        },
+        {
           "metric": "Mean translation error per scan, seq 00",
           "value": 0.0301,
           "unit": "m",
@@ -209,6 +275,39 @@
           "evidence": [
             {
               "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/b1f4eab428793d8ca0fc7f7e6a762a8e76031241/README.md#sequence-00"
+            }
+          ]
+        },
+        {
+          "metric": "Mean rotation error per scan, seq 00",
+          "value": 0.098,
+          "unit": "deg",
+          "protocol": "Relative pose error between consecutive scans, for odometry only. The error plot works out the angle with a different formula and shows 0.0964.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/b1f4eab428793d8ca0fc7f7e6a762a8e76031241/README.md#sequence-00"
+            }
+          ]
+        },
+        {
+          "metric": "Mean translation error per scan, seq 05",
+          "value": 0.0223,
+          "unit": "m",
+          "protocol": "Relative pose error between consecutive scans, for odometry only.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/b1f4eab428793d8ca0fc7f7e6a762a8e76031241/README.md#sequence-05"
+            }
+          ]
+        },
+        {
+          "metric": "Mean rotation error per scan, seq 05",
+          "value": 0.0646,
+          "unit": "deg",
+          "protocol": "Relative pose error between consecutive scans, for odometry only.",
+          "evidence": [
+            {
+              "url": "https://github.com/kshitijSharma2204/cpp_slam_stack/blob/b1f4eab428793d8ca0fc7f7e6a762a8e76031241/README.md#sequence-05"
             }
           ]
         }
@@ -234,8 +333,8 @@
       ],
       "reviewNotes": [
         "I recomputed ATE, KITTI drift and per-scan translation error from the saved trajectories with a separate script and got the same numbers as the README (2026-12-25).",
-        "Per-scan rotation error is left out: the README table says 0.0980° and the plot says 0.0964°. They use different angle formulas.",
-        "The README's mean revisit error is left out because the repo has no script that computes it."
+        "Per-scan rotation error uses the README value (0.0980°). The plot in the repo says 0.0964° because its script uses a different angle formula.",
+        "Mean revisit error is taken from the README. The repo has no script that computes it, so I haven't recomputed it."
       ]
     },
     {
