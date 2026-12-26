@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import projectsJson from '../src/data/projects.json' with { type: 'json' };
 import presentationJson from '../src/data/presentation.json' with { type: 'json' };
 import caseStudiesJson from '../src/data/case-studies.json' with { type: 'json' };
+import trajectory from '../src/data/trajectory-00.json' with { type: 'json' };
 import experienceJson from '../src/data/experience.json' with { type: 'json' };
 
 const projects = projectsJson.projects;
@@ -455,6 +456,96 @@ test.describe('before/after slider', () => {
         expect(b.y >= a.y + a.height, `stacked at ${width}px`).toBe(stacked);
         if (!stacked) expect(b.x).toBeGreaterThanOrEqual(a.x + a.width);
       }
+    });
+  });
+});
+
+test.describe('loop closure drawing', () => {
+  const toPoints = (path: number[][]) => path.map(([x, y]) => `${x},${-y}`).join(' ');
+  const finished = toPoints(trajectory.loopClosed);
+  const drawing = (page: Page) => page.locator('.hero [data-loop-drawing]');
+  const replay = (page: Page) => page.getByRole('button', { name: /^Replay/ });
+  // Notes every state the drawing goes through.
+  const recordStates = (page: Page) =>
+    page.addInitScript(() => {
+      const states: string[] = [];
+      Object.assign(window, { states });
+      new MutationObserver((list) => {
+        for (const m of list) states.push((m.target as HTMLElement).dataset.state!);
+      }).observe(document, { subtree: true, attributeFilter: ['data-state'] });
+    });
+  const states = (page: Page) => page.evaluate(() => (window as Window & { states?: string[] }).states);
+
+  test('plays once, stays on the loop-closed path, and can be replayed', async ({ page }) => {
+    await recordStates(page);
+    await page.goto('');
+    await drawing(page).scrollIntoViewIfNeeded();
+    await expect(drawing(page)).toHaveAttribute('data-state', 'playing');
+    await expect(page.locator('.lc-path')).not.toHaveAttribute('points', finished);
+    await expect(drawing(page)).toHaveAttribute('data-state', 'done', { timeout: 10_000 });
+    await expect(page.locator('.lc-path')).toHaveAttribute('points', finished);
+    await expect(page.locator('.lc-odometry')).toHaveAttribute('points', toPoints(trajectory.odometry));
+    await page.waitForTimeout(1000);
+    expect(await states(page)).toEqual(['playing', 'done']);
+    await replay(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(drawing(page)).toHaveAttribute('data-state', 'playing');
+    await expect(drawing(page)).toHaveAttribute('data-state', 'done', { timeout: 10_000 });
+    await expect(page.locator('.lc-path')).toHaveAttribute('points', finished);
+  });
+
+  test('waits until it is on screen', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 500 });
+    await page.goto('', { waitUntil: 'networkidle' });
+    await expect(drawing(page)).not.toHaveAttribute('data-state');
+    await expect(page.locator('.lc-path')).toHaveAttribute('points', finished);
+    await page.locator('.viewer').scrollIntoViewIfNeeded();
+    await expect(drawing(page)).toHaveAttribute('data-state', /playing|done/);
+  });
+
+  test('caption, legend and text alternative use the case study numbers', async ({ page }) => {
+    const value = (kind: string) =>
+      caseStudies.find((c) => c.projectId === 'project-1')!.evaluation!.find((m) => m.metric === `Trajectory error (ATE), seq 00, ${kind}`)!.value.toFixed(2);
+    await page.goto('');
+    await expect(page.locator('.lc-caption')).toHaveText(`Trajectory error: ${value('odometry')} m → ${value('loop-closed')} m (KITTI 00)`);
+    await expect(page.locator('.lc-legend li')).toHaveText(['Odometry', 'Loop-closed']);
+    await expect(page.getByRole('img', { name: new RegExp(`from ${value('odometry')} m to ${value('loop-closed')} m`) })).toBeVisible();
+    await expect(page.locator(`#projects article[data-project="project-1"] .pcard-media img`)).toHaveAttribute('src', /project-1-640\.webp$/);
+  });
+
+  test('Play demo replaces the drawing with the video, also while it is playing', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.goto('');
+    await page.locator('.hero').getByRole('button', { name: /^Play demo/ }).click();
+    await expect(drawing(page)).toHaveCount(0);
+    const video = page.locator('.hero video');
+    await expect(video).toHaveAttribute('poster', /project-1-1280\.webp$/);
+    await expect(video).toHaveAttribute('aria-label', `${nameOf('project-1')} project animation`);
+    await expect(video).toBeFocused();
+    await page.waitForTimeout(300);
+    expect(errors).toEqual([]);
+  });
+
+  test('reduced motion shows the finished drawing and never plays', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await recordStates(page);
+    await page.goto('');
+    await drawing(page).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(500);
+    expect(await states(page)).toEqual([]);
+    await expect(page.locator('.lc-path')).toHaveAttribute('points', finished);
+    await expect(replay(page)).toBeHidden();
+  });
+
+  test.describe('without JavaScript', () => {
+    test.use({ javaScriptEnabled: false });
+    test('the finished drawing, legend and caption are in the page', async ({ page }) => {
+      await page.goto('');
+      await expect(page.locator('.lc-path')).toHaveAttribute('points', finished);
+      await expect(page.locator('.lc-svg')).toBeVisible();
+      await expect(page.locator('.lc-caption')).toBeVisible();
+      await expect(page.locator('.lc-replay')).toBeHidden();
     });
   });
 });

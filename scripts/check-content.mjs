@@ -1,7 +1,7 @@
 // Runs before every build. All site content lives in src/data/*.json; this catches the mistakes that are easy
 // to make when editing it by hand: missing fields or media, duplicate slugs, stale media derivatives.
 // (docs/baseline/inventory.json is just a record of what the original v1 site contained.)
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
@@ -100,6 +100,13 @@ for (const c of caseStudies) {
   }
 }
 check(new Set(caseStudies.map((c) => c.projectId)).size === caseStudies.length, 'duplicate case study projectId');
+
+// Loop closure drawing: both paths sampled at the same poses, from the first to the last, and small enough to inline.
+const tr = json('src/data/trajectory-00.json');
+check(tr.odometry.length === tr.index.length && tr.loopClosed.length === tr.index.length, 'trajectory-00: paths must have one point per sampled pose');
+check(tr.index[0] === 0 && tr.index.at(-1) === tr.poses - 1, 'trajectory-00: first and last pose must be kept');
+check([...tr.odometry, ...tr.loopClosed].every((p) => p.length === 2 && p.every(Number.isFinite)), 'trajectory-00: bad point');
+check(statSync(join(root, 'src/data/trajectory-00.json')).size < 20_000, 'trajectory-00: keep it under 20 KB');
 
 // 7. Homepage expertise items must be supported by project or experience text.
 const corpus = JSON.stringify([projects, experienceData]).toLowerCase();
