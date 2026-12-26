@@ -28,7 +28,7 @@ const { projects } = Astro.props;
         <Icon name="close" />
       </button>
     </header>
-    <ProjectMedia project={p} playable showLinks sizes="(max-width: 900px) 100vw, 860px" class="qv-media" />
+    <ProjectMedia project={p} playable showLinks sizes="(max-width: 900px) 100vw, 860px" transitionName={`media-${p.slug}`} class="qv-media" />
     <div class="qv-body">
       <p class="qv-desc">{p.description}</p>
       <h3 class="qv-sub">Skills</h3>

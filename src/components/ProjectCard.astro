@@ -27,7 +27,14 @@ const searchText = [p.title, p.name, p.mainDescr, p.description, p.group, p.cate
   data-group={p.groupSlug}
   data-search={searchText}
 >
-  <a class="pcard-media" href={href} tabindex="-1" aria-hidden="true" data-qv-open={p.id}>
+  <a
+    class="pcard-media"
+    href={href}
+    tabindex="-1"
+    aria-hidden="true"
+    data-qv-open={p.id}
+    style={`view-transition-name: media-${p.slug}`}
+  >
     <ProjectMedia project={p} eager={eager} />
   </a>
   <div class="pcard-body">

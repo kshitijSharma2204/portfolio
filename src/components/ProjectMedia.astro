@@ -13,6 +13,8 @@ interface Props {
   showLinks?: boolean;
   eager?: boolean;
   sizes?: string;
+  /** Names the image area so it can animate to and from the matching card. Must be unique on the page. */
+  transitionName?: string;
   class?: string;
 }
 const {
@@ -21,6 +23,7 @@ const {
   showLinks = false,
   eager = false,
   sizes = '(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 400px',
+  transitionName,
   class: className = '',
 } = Astro.props;
 const { poster, video, original } = project.media;
@@ -29,7 +32,7 @@ const alt = original.animated
   : `${project.name} project image`;
 ---
 <figure class:list={['pm', className]}>
-  <div class="media-well">
+  <div class="media-well" style={transitionName && `view-transition-name: ${transitionName}`}>
     <img
       src={withBase(poster[640])}
       srcset={`${withBase(poster[640])} 640w, ${withBase(poster[1280])} ${poster.width}w`}

@@ -295,6 +295,19 @@ a:hover { color: var(--accent-hover); }
 .breadcrumbs a { color: var(--muted); }
 .breadcrumbs a:hover { color: var(--accent); }
 
+/* ---------- Page transitions ----------
+   A project's thumbnail grows into the main image on its page. Browsers without support just navigate. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}
+.site-header { view-transition-name: site-header; }
+::view-transition-group(site-header) { z-index: 1; }
+.related .pcard-media { view-transition-name: none !important; }
+/* Set by the script in BaseLayout on images that shouldn't animate for the current navigation. */
+[data-vt-skip] { view-transition-name: none !important; }
+/* With Quick View open, its own image animates. Anything named behind it would be drawn on top of the dialog. */
+html:has(dialog[open]) :is(.site-header, .pcard-media, .detail-media .media-well) { view-transition-name: none !important; }
+
 /* ---------- Page header ---------- */
 .page-head { padding-block: var(--s7) var(--s6); }
 .page-head h1 { margin-bottom: var(--s3); }

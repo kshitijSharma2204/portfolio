@@ -81,6 +81,31 @@ const ld = jsonLd ? (Array.isArray(jsonLd) ? jsonLd : [jsonLd]) : [];
         if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
       } catch (e) {}
     </script>
+    <script is:inline>
+      // Page transitions: only the project being opened or left animates, and only if its image is on screen.
+      // Without this, thumbnails fly around between the homepage and the projects page.
+      (function () {
+        function slug(url) {
+          var m = url && new URL(url, location.href).pathname.match(/\/projects\/([^/]+)\/?$/);
+          return m ? m[1] : '';
+        }
+        function keepOnly(project) {
+          document.querySelectorAll('[style*="view-transition-name"]').forEach(function (el) {
+            var r = el.getBoundingClientRect();
+            var visible = r.width > 0 && r.bottom > 0 && r.top < innerHeight;
+            el.toggleAttribute('data-vt-skip', !visible || el.style.viewTransitionName !== 'media-' + project);
+          });
+        }
+        addEventListener('pageswap', function (e) {
+          if (e.viewTransition && e.activation) keepOnly(slug(e.activation.entry.url) || slug(location.href));
+        });
+        addEventListener('pagereveal', function (e) {
+          if (!e.viewTransition) return;
+          var a = window.navigation && navigation.activation;
+          keepOnly(slug(location.href) || slug((a && a.from && a.from.url) || document.referrer));
+        });
+      })();
+    </script>
     {ld.map((obj) => <script type="application/ld+json" set:html={JSON.stringify(obj)} />)}
     <slot name="head" />
   </head>

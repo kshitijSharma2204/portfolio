@@ -208,6 +208,128 @@ test.describe('quick view', () => {
   });
 });
 
+test.describe('page transitions', () => {
+  // Records which named parts move between their old and new place on the page that was just opened.
+  type Win = Window & { moved?: string[] | 'none' };
+  const record = (page: Page) =>
+    page.addInitScript(() => {
+      addEventListener('pagereveal', (e) => {
+        const w = window as Window & { moved?: string[] | 'none' };
+        w.moved = undefined;
+        const vt = (e as Event & { viewTransition?: { ready: Promise<void> } | null }).viewTransition;
+        if (!vt) w.moved = 'none';
+        vt?.ready.then(
+          () => {
+            w.moved = document
+              .getAnimations()
+              .map((a) => (a.effect as KeyframeEffect).pseudoElement?.match(/^::view-transition-group\((.+)\)$/)?.[1])
+              .filter((n): n is string => Boolean(n?.startsWith('media-')));
+          },
+          () => (w.moved = 'none'),
+        );
+      });
+    });
+  // Chromium sometimes skips a transition when the machine is busy, so a skipped one is tried again.
+  // Whatever did move is returned as is, so a wrong image still fails.
+  const movedAfter = async (page: Page, setup: () => Promise<unknown>, navigate: () => Promise<unknown>) => {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await setup();
+      const before = page.url();
+      await navigate();
+      await expect(page).not.toHaveURL(before);
+      await page.waitForFunction(() => (window as Win).moved !== undefined);
+      const result = await page.evaluate(() => (window as Win).moved);
+      if (result !== 'none') return result;
+    }
+    return 'none';
+  };
+  const slam = `media-${slugOf('project-1')}`;
+  const card = (id: string) => `article[data-project="${id}"]`;
+
+  test('image names are unique on every page, also with Quick View open', async ({ page }) => {
+    const names = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('*')]
+          .filter((el) => el.getClientRects().length) // only rendered elements take part
+          .map((el) => getComputedStyle(el).getPropertyValue('view-transition-name'))
+          .filter((n) => n && n !== 'none' && n !== 'root'), // browsers name <html> "root" themselves
+      );
+    for (const path of canonicalPages) {
+      await page.goto(path);
+      const found = await names();
+      expect(new Set(found).size, path).toBe(found.length);
+    }
+    await page.goto('projects/');
+    if (!(await page.evaluate(() => CSS.supports('view-transition-name', 'a')))) return;
+    expect(await names()).toHaveLength(total + 1);
+    await page.locator(`${card('project-1')} .pcard-media`).click();
+    expect(await names()).toEqual([slam]);
+    await page.keyboard.press('Escape');
+    expect(await names()).toHaveLength(total + 1);
+  });
+
+  test.describe('in Chromium', () => {
+    test.skip(({ browserName }) => browserName !== 'chromium', 'cross-page transitions are checked in Chromium');
+
+    test('only the opened project moves, from the homepage and the projects page, and back', async ({ page }) => {
+      await record(page);
+      for (const start of ['', 'projects/?category=slam-state-estimation']) {
+        const title = page.locator(`${card('project-1')} .pcard-title a`);
+        const open = async () => {
+          await title.click();
+          await expect(page.locator('h1')).toHaveText(nameOf('project-1'));
+        };
+        expect(await movedAfter(page, () => page.goto(start), open), `open from /${start}`).toEqual([slam]);
+        const reopen = async () => {
+          await page.goto(start);
+          await open();
+        };
+        expect(await movedAfter(page, reopen, () => page.goBack()), `back to /${start}`).toEqual([slam]);
+      }
+    });
+
+    test('Quick View image grows into the project page', async ({ page }) => {
+      await record(page);
+      for (const start of ['projects/', `projects/${slugOf('project-7')}/`]) {
+        let id = '';
+        const openPreview = async () => {
+          await page.goto(start);
+          const opener = page.locator('.qv-btn').first();
+          id = (await opener.getAttribute('data-qv-open'))!;
+          await opener.click();
+        };
+        const follow = () => page.getByRole('dialog').getByRole('link', { name: 'View full project' }).click();
+        const result = await movedAfter(page, openPreview, follow);
+        await expect(page).toHaveURL(new RegExp(`/${slugOf(id)}/$`));
+        expect(result).toEqual([`media-${slugOf(id)}`]);
+      }
+    });
+
+    test('nothing flies in from the hero link, the menu or a related project', async ({ page }) => {
+      await record(page);
+      const home = () => page.goto('');
+      expect(await movedAfter(page, home, () => page.locator('.viewer-cap a').click()), 'hero link').toEqual([]);
+      const project = () => page.goto(`projects/${slugOf('project-1')}/`);
+      expect(await movedAfter(page, project, () => page.locator('.related .pcard-title a').first().click()), 'related').toEqual([]);
+      await page.setViewportSize({ width: 390, height: 844 });
+      const menu = async () => {
+        await page.getByRole('button', { name: 'Menu' }).click();
+        await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Projects' }).click();
+      };
+      expect(await movedAfter(page, home, menu), 'menu').toEqual([]);
+    });
+
+    test('reduced motion turns page transitions off', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await record(page);
+      await page.goto('projects/');
+      await page.locator(`${card('project-1')} .pcard-title a`).click();
+      await expect(page.locator('h1')).toHaveText(nameOf('project-1'));
+      expect(await page.evaluate(() => (window as Win).moved)).toBe('none');
+    });
+  });
+});
+
 test.describe('SEO and case studies', () => {
   test('branded share image on main pages; project pages keep their own; Person image is the photo', async ({ request }) => {
     const og = async (path: string) => (await (await request.get(path)).text()).match(/<meta property="og:image" content="([^"]+)"/)?.[1];
