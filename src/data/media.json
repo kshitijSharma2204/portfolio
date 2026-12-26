@@ -2,29 +2,29 @@
   "projects": {
     "project-1": {
       "original": {
-        "path": "/assets/projects/lidar_odometry_and_map_visualized_00.gif",
-        "width": 800,
-        "height": 437,
-        "bytes": 17530609,
+        "path": "/assets/projects/slam_loop_closure_00.gif",
+        "width": 720,
+        "height": 405,
+        "bytes": 7967940,
         "animated": true
       },
       "poster": {
         "640": "/media/posters/project-1-640.webp",
         "1280": "/media/posters/project-1-1280.webp",
-        "width": 800,
-        "height": 438,
-        "bytes640": 9852,
-        "bytes1280": 16106
+        "width": 720,
+        "height": 406,
+        "bytes640": 19820,
+        "bytes1280": 25454
       },
       "og": "/media/og/project-1.jpg",
       "video": {
         "mp4": "/media/video/project-1.mp4",
         "webm": "/media/video/project-1.webm",
-        "width": 800,
-        "height": 436,
-        "duration": 9.5,
-        "mp4Bytes": 379758,
-        "webmBytes": 302770
+        "width": 720,
+        "height": 404,
+        "duration": 11.5,
+        "mp4Bytes": 1037980,
+        "webmBytes": 930737
       }
     },
     "project-2": {
@@ -110,29 +110,29 @@
     },
     "project-5": {
       "original": {
-        "path": "/assets/projects/hybrid-a-star-main.gif",
-        "width": 704,
-        "height": 704,
-        "bytes": 93781,
+        "path": "/assets/projects/hybrid_astar_v2_parking.gif",
+        "width": 800,
+        "height": 423,
+        "bytes": 3907013,
         "animated": true
       },
       "poster": {
         "640": "/media/posters/project-5-640.webp",
         "1280": "/media/posters/project-5-1280.webp",
-        "width": 704,
-        "height": 704,
-        "bytes640": 4248,
-        "bytes1280": 5804
+        "width": 800,
+        "height": 424,
+        "bytes640": 16842,
+        "bytes1280": 23470
       },
       "og": "/media/og/project-5.jpg",
       "video": {
         "mp4": "/media/video/project-5.mp4",
         "webm": "/media/video/project-5.webm",
-        "width": 704,
-        "height": 704,
-        "duration": 4.9,
-        "mp4Bytes": 46691,
-        "webmBytes": 24475
+        "width": 800,
+        "height": 422,
+        "duration": 9.7,
+        "mp4Bytes": 125135,
+        "webmBytes": 143369
       }
     },
     "project-6": {
@@ -337,19 +337,40 @@
     }
   },
   "gallery": {
-    "/assets/projects/gt_vs_kiss_icp_00.png": {
-      "src": "/media/gallery/gt_vs_kiss_icp_00-1200.webp",
-      "width": 800,
-      "height": 800,
-      "bytes": 36270,
-      "originalBytes": 102042
+    "/assets/projects/slam_loop_closure_map_00.png": {
+      "src": "/media/gallery/slam_loop_closure_map_00-1200.webp",
+      "width": 1200,
+      "height": 336,
+      "bytes": 107128,
+      "originalBytes": 523140
+    },
+    "/assets/projects/slam_trajectory_00.png": {
+      "src": "/media/gallery/slam_trajectory_00-1200.webp",
+      "width": 1200,
+      "height": 1200,
+      "bytes": 68380,
+      "originalBytes": 176455
+    },
+    "/assets/projects/slam_loop_closure_map_05.png": {
+      "src": "/media/gallery/slam_loop_closure_map_05-1200.webp",
+      "width": 1200,
+      "height": 336,
+      "bytes": 105922,
+      "originalBytes": 504373
+    },
+    "/assets/projects/slam_trajectory_05.png": {
+      "src": "/media/gallery/slam_trajectory_05-1200.webp",
+      "width": 1200,
+      "height": 1200,
+      "bytes": 50730,
+      "originalBytes": 124613
     },
     "/assets/projects/evaluation_metrics_00.png": {
       "src": "/media/gallery/evaluation_metrics_00-1200.webp",
       "width": 1200,
       "height": 800,
-      "bytes": 59460,
-      "originalBytes": 128604
+      "bytes": 69270,
+      "originalBytes": 149683
     },
     "/assets/projects/lidar_odometry_and_map_visualized_00_1.png": {
       "src": "/media/gallery/lidar_odometry_and_map_visualized_00_1-1200.webp",
@@ -470,12 +491,33 @@
       "bytes": 135302,
       "originalBytes": 54159934
     },
-    "/assets/projects/hybrid-a-star-main.gif": {
-      "src": "/media/gallery/hybrid-a-star-main-1200.webp",
-      "width": 704,
-      "height": 704,
-      "bytes": 5814,
-      "originalBytes": 93781
+    "/assets/projects/hybrid_astar_v2_s1_before_after.png": {
+      "src": "/media/gallery/hybrid_astar_v2_s1_before_after-1200.webp",
+      "width": 1120,
+      "height": 640,
+      "bytes": 24224,
+      "originalBytes": 77984
+    },
+    "/assets/projects/hybrid_astar_v2_s4_maze.png": {
+      "src": "/media/gallery/hybrid_astar_v2_s4_maze-1200.webp",
+      "width": 800,
+      "height": 860,
+      "bytes": 24754,
+      "originalBytes": 88360
+    },
+    "/assets/projects/hybrid_astar_v2_s5_overview.png": {
+      "src": "/media/gallery/hybrid_astar_v2_s5_overview-1200.webp",
+      "width": 1200,
+      "height": 624,
+      "bytes": 88900,
+      "originalBytes": 192756
+    },
+    "/assets/projects/hybrid_astar_v2_weights.png": {
+      "src": "/media/gallery/hybrid_astar_v2_weights-1200.webp",
+      "width": 1120,
+      "height": 592,
+      "bytes": 28874,
+      "originalBytes": 64508
     },
     "/assets/projects/frenet-trajectory.gif": {
       "src": "/media/gallery/frenet-trajectory-1200.webp",

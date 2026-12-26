@@ -2,9 +2,11 @@ import { expect, test, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import projectsJson from '../src/data/projects.json' with { type: 'json' };
 import presentationJson from '../src/data/presentation.json' with { type: 'json' };
+import caseStudiesJson from '../src/data/case-studies.json' with { type: 'json' };
 import experienceJson from '../src/data/experience.json' with { type: 'json' };
 
 const projects = projectsJson.projects;
+const caseStudies = caseStudiesJson.caseStudies;
 const pres = presentationJson.projects as Record<string, { slug: string; featuredRank?: number; displayTitle?: string; displayCategory: string }>;
 const displayCats = presentationJson.displayCategories;
 const nameOf = (id: string) => pres[id].displayTitle ?? projects.find((p) => p.id === id)!.title;
@@ -14,7 +16,7 @@ const total = projects.length;
 const inGroup = (g: string) => projects.filter((p) => p.group === g).length;
 const inCat = (key: string) => projects.filter((p) => pres[p.id].displayCategory === key).length;
 const canonicalPages = ['', 'projects/', ...projects.map((p) => `projects/${slugOf(p.id)}/`), 'experience/', 'about/', 'contact/'];
-// project-2 has the published case study, project-1 and project-3 have drafts (which must stay hidden).
+// project-1 to project-3 have published case studies.
 const pageTypes = ['', 'projects/', `projects/${slugOf('project-1')}/`, `projects/${slugOf('project-2')}/`, `projects/${slugOf('project-3')}/`, 'experience/', 'about/', 'contact/'];
 
 async function noHorizontalOverflow(page: Page) {
@@ -218,19 +220,23 @@ test.describe('SEO and case studies', () => {
     expect(img.headers()['content-type']).toBe('image/jpeg');
   });
 
-  test('draft case studies are not published; verified captions are', async ({ page }) => {
-    await page.goto(`projects/${slugOf('project-1')}/`);
-    await expect(page.getByRole('heading', { name: 'Engineering case study' })).toHaveCount(0);
-    await expect(page.getByText('Draft case study')).toHaveCount(0);
-    await expect(page.getByText('Estimated trajectory vs. KITTI ground truth, sequence 00 (top-down)')).toBeVisible();
+  test('only approved case studies are published', async ({ page }) => {
+    for (const p of projects) {
+      const approved = caseStudies.some((c) => c.projectId === p.id && c.status === 'approved');
+      await page.goto(`projects/${slugOf(p.id)}/`);
+      await expect(page.getByRole('heading', { name: 'Engineering case study' }), p.id).toHaveCount(approved ? 1 : 0);
+      await expect(page.getByText('Draft case study')).toHaveCount(0);
+    }
   });
 
-  test('approved case study is published with its metrics', async ({ page }) => {
+  test('published metrics, captions and video links show on the page', async ({ page }) => {
     await page.goto(`projects/${slugOf('project-2')}/`);
-    await expect(page.getByRole('heading', { name: 'Engineering case study' })).toBeVisible();
     await expect(page.locator('#cs-evaluation tbody tr').first()).toContainText('Mean PSNR');
     await expect(page.locator('#cs-evaluation tbody tr').first()).toContainText('31.20');
-    await expect(page.getByText('Draft case study')).toHaveCount(0);
+    await page.goto(`projects/${slugOf('project-1')}/`);
+    await expect(page.locator('#cs-evaluation tbody tr').nth(1)).toContainText('1.36');
+    await expect(page.getByText('Sequence 00 trajectory from above: odometry, loop-closed and ground truth')).toBeVisible();
+    await expect(page.locator('.facts a[href^="https://youtu.be/"]')).toHaveCount(2);
   });
 });
 

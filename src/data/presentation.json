@@ -25,17 +25,31 @@
   "projects": {
     "project-1": {
       "slug": "lidar-odometry-slam-stack",
+      "posterTime": 9.5,
       "featuredRank": 1,
       "displayCategory": "slam-state-estimation",
       "captions": {
-        "/assets/projects/gt_vs_kiss_icp_00.png": "Estimated trajectory vs. KITTI ground truth, sequence 00 (top-down)",
-        "/assets/projects/evaluation_metrics_00.png": "Per-step translation and rotation error vs. ground truth, sequence 00, with mean and RMSE lines",
-        "/assets/projects/lidar_odometry_and_map_visualized_00_1.png": "Open3D visualizer screenshot, KITTI sequence 00 (1 of 5)",
-        "/assets/projects/lidar_odometry_and_map_visualized_00_2.png": "Open3D visualizer screenshot, KITTI sequence 00 (2 of 5)",
-        "/assets/projects/lidar_odometry_and_map_visualized_00_3.png": "Open3D visualizer screenshot, KITTI sequence 00 (3 of 5)",
-        "/assets/projects/lidar_odometry_and_map_visualized_00_4.png": "Open3D visualizer screenshot, KITTI sequence 00 (4 of 5)",
-        "/assets/projects/lidar_odometry_and_map_visualized_00_5.png": "Open3D visualizer screenshot, KITTI sequence 00 (5 of 5)"
-      }
+        "/assets/projects/slam_loop_closure_map_00.png": "Sequence 00 map where odometry had drifted most, before and after loop closure. Color is height, so two colors on one street mean vertical drift.",
+        "/assets/projects/slam_trajectory_00.png": "Sequence 00 trajectory from above: odometry, loop-closed and ground truth",
+        "/assets/projects/slam_loop_closure_map_05.png": "The same before and after on sequence 05",
+        "/assets/projects/slam_trajectory_05.png": "Sequence 05 trajectory from above: odometry, loop-closed and ground truth",
+        "/assets/projects/evaluation_metrics_00.png": "Odometry error per scan on sequence 00: translation and rotation, with mean and RMSE lines",
+        "/assets/projects/lidar_odometry_and_map_visualized_00_1.png": "Open3D viewer on sequence 00, odometry only, recorded before I added loop closure (1 of 5)",
+        "/assets/projects/lidar_odometry_and_map_visualized_00_2.png": "Open3D viewer on sequence 00, odometry only, recorded before I added loop closure (2 of 5)",
+        "/assets/projects/lidar_odometry_and_map_visualized_00_3.png": "Open3D viewer on sequence 00, odometry only, recorded before I added loop closure (3 of 5)",
+        "/assets/projects/lidar_odometry_and_map_visualized_00_4.png": "Open3D viewer on sequence 00, odometry only, recorded before I added loop closure (4 of 5)",
+        "/assets/projects/lidar_odometry_and_map_visualized_00_5.png": "Open3D viewer on sequence 00, odometry only, recorded before I added loop closure (5 of 5)"
+      },
+      "videos": [
+        {
+          "label": "Loop closure on KITTI sequence 00",
+          "url": "https://youtu.be/9lAJTbg0weo"
+        },
+        {
+          "label": "Loop closure on KITTI sequence 05",
+          "url": "https://youtu.be/_e91abNOK60"
+        }
+      ]
     },
     "project-2": {
       "slug": "3d-scene-reconstruction",
@@ -66,8 +80,15 @@
     },
     "project-5": {
       "slug": "hybrid-a-star",
+      "posterTime": 8.2,
       "featuredRank": 3,
-      "displayCategory": "planning-control"
+      "displayCategory": "planning-control",
+      "captions": {
+        "/assets/projects/hybrid_astar_v2_s1_before_after.png": "The demo map before and after I fixed the search settings and added shortcuts: 104.2 m down to 87.0 m. Red is reverse, blue is forward.",
+        "/assets/projects/hybrid_astar_v2_s4_maze.png": "5×5 maze, 92.3 m path with 2 direction changes",
+        "/assets/projects/hybrid_astar_v2_s5_overview.png": "The 50 random maps, all solved with the default settings",
+        "/assets/projects/hybrid_astar_v2_weights.png": "One random map with heuristic weight 1 and 50: the greedy search expands far fewer nodes but the path is longer and changes direction 12 times"
+      }
     },
     "project-6": {
       "slug": "trajectory-generation-frenet-frame",
