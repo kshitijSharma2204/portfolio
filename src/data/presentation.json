@@ -61,8 +61,14 @@
         "/assets/projects/nerf_lego_v2_r162.png": "Test view r_162: 33.12 dB PSNR, SSIM 0.965",
         "/assets/projects/nerf_lego_v2_r178.png": "Test view r_178: 30.53 dB PSNR, SSIM 0.961",
         "/assets/projects/nerf_lego_v2_r193.png": "Test view r_193: 31.33 dB PSNR, SSIM 0.960",
-        "/assets/projects/nerf_lego_v2_r81.png": "Test view r_81, the worst of the 200: 27.73 dB PSNR, SSIM 0.947"
-      }
+        "/assets/projects/nerf_lego_v2_r81.png": "Test view r_81, the worst of the 200: 27.73 dB PSNR, SSIM 0.947",
+        "/assets/projects/sfm_reconstruction.png": "Structure from motion on five photos: 1,761 points and the five cameras, in perspective and from above",
+        "/assets/projects/sfm_epipolar_lines_1_2.jpg": "Images 1 and 2 with matched points and their epipolar lines",
+        "/assets/projects/sfm_reprojection_errors_5.jpg": "Reprojection errors in image 5, drawn 10 times longer than they are"
+      },
+      "repos": [
+        { "label": "SfM", "url": "https://github.com/kshitijSharma2204/SfM-CV" }
+      ]
     },
     "project-3": {
       "slug": "kitti-semantic-segmentation",

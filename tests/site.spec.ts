@@ -233,6 +233,8 @@ test.describe('SEO and case studies', () => {
     await page.goto(`projects/${slugOf('project-2')}/`);
     await expect(page.locator('#cs-evaluation tbody tr').first()).toContainText('Mean PSNR');
     await expect(page.locator('#cs-evaluation tbody tr').first()).toContainText('31.20');
+    await expect(page.getByRole('row', { name: /SfM: mean reprojection error/ })).toContainText('0.37');
+    await expect(page.locator('.facts a[href="https://github.com/kshitijSharma2204/SfM-CV"]')).toHaveCount(1);
     await page.goto(`projects/${slugOf('project-1')}/`);
     await expect(page.locator('#cs-evaluation tbody tr').nth(1)).toContainText('1.36');
     await expect(page.getByText('Sequence 00 trajectory from above: odometry, loop-closed and ground truth')).toBeVisible();

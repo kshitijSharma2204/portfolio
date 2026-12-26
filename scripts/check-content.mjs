@@ -70,6 +70,7 @@ for (const p of projects) {
   check(catKeys.includes(pres[p.id]?.displayCategory), `${p.id} displayCategory "${pres[p.id]?.displayCategory}" is not in displayCategories`);
   for (const img of Object.keys(pres[p.id]?.captions ?? {})) check(p.images.includes(img), `${p.id} caption for an image not in its gallery: ${img}`);
   for (const v of pres[p.id]?.videos ?? []) check(v.label && /^https:\/\/youtu\.be\/[\w-]{11}$/.test(v.url ?? ''), `${p.id} video needs a label and a youtu.be link: ${v.url}`);
+  for (const r of pres[p.id]?.repos ?? []) check(r.label && /^https:\/\/github\.com\/kshitijSharma2204\/[\w.-]+$/.test(r.url ?? ''), `${p.id} repo needs a label and a link to my GitHub: ${r.url}`);
 }
 const employers = experienceData.map((e) => e.company.replace(/\s*\(.*\)\s*$/, '').trim());
 for (const k of Object.keys(presFile.experience ?? {})) check(employers.includes(k), `experience summary for unknown employer "${k}"`);

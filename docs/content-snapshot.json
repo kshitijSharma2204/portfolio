@@ -1,6 +1,6 @@
 {
-  "sourceCommit": "ddb9071ed1409be1843ea7d23084f1217d6af22d",
-  "takenAt": "2026-12-26T01:03:21.918Z",
+  "sourceCommit": "474adc5cca3e0d477e47e1fcd2aeca9b0fade73b",
+  "takenAt": "2026-12-26T01:22:48.297Z",
   "projects": {
     "project-1": {
       "title": "LiDAR Odometry & SLAM Stack",
@@ -57,8 +57,8 @@
     },
     "project-2": {
       "title": "3D Scene Reconstruction",
-      "mainDescr": "My own NeRF in PyTorch, trained on the Blender LEGO scene. It scores 31.20 dB PSNR averaged over all 200 test views, trained in fp32 on a 6 GB laptop GPU.",
-      "description": "Two ways of getting 3D out of 2D images. The first is a Structure-from-Motion pipeline that recovers camera poses and 3D points from ordinary photos: SIFT features, RANSAC, the fundamental and essential matrices, pose recovery, triangulation, PnP and bundle adjustment. The second is NeRF, which I implemented in PyTorch and trained on the synthetic LEGO scene to render it from new viewpoints. The current model reaches 31.20 dB PSNR and 0.9615 SSIM averaged over all 200 test views. It trained for 200,000 steps (about seven and a half hours) on my laptop's RTX 3060, all in fp32.",
+      "mainDescr": "My own NeRF in PyTorch (31.20 dB PSNR over 200 test views, trained on a laptop GPU) and a structure-from-motion pipeline for real photos (0.37 px mean error).",
+      "description": "Two ways of getting 3D out of 2D images. The first is a Structure-from-Motion pipeline that recovers camera poses and 3D points from ordinary photos: SIFT features, RANSAC, the fundamental and essential matrices, pose recovery, triangulation, PnP and bundle adjustment. On five photos of a building it places all five cameras and 1,761 points, with a mean reprojection error of 0.37 px. The second is NeRF, which I implemented in PyTorch and trained on the synthetic LEGO scene to render it from new viewpoints. The current model reaches 31.20 dB PSNR and 0.9615 SSIM averaged over all 200 test views. It trained for 200,000 steps (about seven and a half hours) on my laptop's RTX 3060, all in fp32.",
       "image": "/assets/projects/nerf_lego_v2.gif",
       "images": [
         "/assets/projects/nerf_lego_v2_r160.png",
@@ -66,7 +66,10 @@
         "/assets/projects/nerf_lego_v2_r162.png",
         "/assets/projects/nerf_lego_v2_r178.png",
         "/assets/projects/nerf_lego_v2_r193.png",
-        "/assets/projects/nerf_lego_v2_r81.png"
+        "/assets/projects/nerf_lego_v2_r81.png",
+        "/assets/projects/sfm_reconstruction.png",
+        "/assets/projects/sfm_epipolar_lines_1_2.jpg",
+        "/assets/projects/sfm_reprojection_errors_5.jpg"
       ],
       "link": "https://github.com/kshitijSharma2204/NERF-Project",
       "group": "Computer Vision",
@@ -91,7 +94,10 @@
         "/assets/projects/nerf_lego_v2_r162.png": "5f955d5c0ca7593a1d9f1dbd05db486b189135a185e9eed1fab2b9abeaaf3c02",
         "/assets/projects/nerf_lego_v2_r178.png": "8a5391de8b94e3ab0dd160f1ff650ad510b0d5075fd7b42e826ed57f6e3ed2cd",
         "/assets/projects/nerf_lego_v2_r193.png": "4a69cd8b7b8e074fabc46df04933b4015994928c44c1ccbdad55039db94c6998",
-        "/assets/projects/nerf_lego_v2_r81.png": "b93dd8cdd067eda6ff3b7f88a81385f85c3ddffb3a7bafdaba9b0e4d7683098a"
+        "/assets/projects/nerf_lego_v2_r81.png": "b93dd8cdd067eda6ff3b7f88a81385f85c3ddffb3a7bafdaba9b0e4d7683098a",
+        "/assets/projects/sfm_reconstruction.png": "a1cc1266b355e2b10afaf6f5699b30e48a5119f4b99ecf743d7678baf54efd59",
+        "/assets/projects/sfm_epipolar_lines_1_2.jpg": "e369da235455048cf003987c153d19918b85092c3e477ea6f6c6c4a6418c73f4",
+        "/assets/projects/sfm_reprojection_errors_5.jpg": "0d03ea53c6506c3b76b31b9976389da50390eb8ef7829dc0d69a1a56502bd596"
       }
     },
     "project-3": {
