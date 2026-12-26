@@ -769,6 +769,22 @@
           ]
         }
       ],
+      "comparison": {
+        "before": {
+          "src": "/media/compare/segmentation-000059-camera.webp",
+          "label": "Camera image",
+          "alt": "KITTI street scene: a dark car coming towards the camera, with grass, a sidewalk and trees on both sides."
+        },
+        "after": {
+          "src": "/media/compare/segmentation-000059-prediction.webp",
+          "label": "Prediction",
+          "alt": "The model's prediction for the same image. The road, car, trees and grass are mostly right. The sidewalk on the right is patchy and the person walking there is missed."
+        },
+        "width": 1242,
+        "height": 375,
+        "label": "Compare the camera image and the model's prediction",
+        "caption": "The median validation image (000059_10, mIoU 0.571) and the v2 prediction from the best checkpoint. Purple is road, pink is sidewalk, dark blue is cars, dark green is vegetation and light green is terrain."
+      },
       "evaluation": [
         { "metric": "Mean IoU, v2 (last epoch)", "value": 0.3997, "unit": "unitless (0 to 1)", "protocol": "40 validation images held out from the 200 labelled KITTI semantics images (splits/val.txt). KITTI's test labels aren't public, so there's no test-server score. Predictions are upsampled to the original image size and all 40 images go into one 19×19 confusion matrix. IoU = TP / (TP + FP + FN) for each class, averaged over the 19 classes. Checkpoint last.pt, epoch 600 of 600.", "evidence": [{ "url": "https://github.com/kshitijSharma2204/semantic-segmentation/blob/e74bb2c82b3dc3f4bab8efb83f8904b6294f5e55/docs/RESULTS.md#v1-against-v2" }] },
         { "metric": "Pixel accuracy, v2 (last epoch)", "value": 0.8841, "unit": "unitless (0 to 1)", "protocol": "Same 40 validation images and confusion matrix as above. Correct pixels over all labelled pixels; ignored pixels aren't counted.", "evidence": [{ "url": "https://github.com/kshitijSharma2204/semantic-segmentation/blob/e74bb2c82b3dc3f4bab8efb83f8904b6294f5e55/docs/RESULTS.md#v1-against-v2" }] },

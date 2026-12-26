@@ -376,23 +376,35 @@ test.describe('before/after slider', () => {
     });
   const slider = (page: Page) => page.getByRole('slider', { name: 'Compare the odometry-only and loop-closed maps' });
 
-  test('sits above the metrics table, on the SLAM page only, and starts at 50% without moving', async ({ page }) => {
-    for (const p of projects.filter((x) => x.id !== 'project-1')) {
+  const sliders = [
+    { id: 'project-1', name: 'Compare the odometry-only and loop-closed maps', labels: ['Odometry only', 'Loop-closed'], width: 960 },
+    { id: 'project-3', name: 'Compare the camera image and the model\'s prediction', labels: ['Camera image', 'Prediction'], width: 1242 },
+  ];
+
+  test('is only on the SLAM and segmentation pages', async ({ page }) => {
+    for (const p of projects) {
       await page.goto(`projects/${slugOf(p.id)}/`);
-      await expect(page.locator('.ba'), p.id).toHaveCount(0);
+      await expect(page.locator('.ba'), p.id).toHaveCount(sliders.some((s) => s.id === p.id) ? 1 : 0);
     }
-    await page.goto(path);
-    await expect(page.locator('#cs-evaluation > h3 + .ba ~ .table-wrap')).toHaveCount(1);
-    await slider(page).scrollIntoViewIfNeeded();
-    await expect(page.getByText('Odometry only', { exact: true })).toBeVisible();
-    await expect(page.getByText('Loop-closed', { exact: true })).toBeVisible();
-    await expect(slider(page)).toHaveValue('50');
-    expect(await split(page)).toBe(50);
-    await page.waitForTimeout(1500);
-    await expect(slider(page)).toHaveValue('50');
-    for (const img of await page.locator('.ba img').all())
-      await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(960);
   });
+
+  for (const s of sliders) {
+    test(`${s.id}: sits above the metrics table and starts at 50% without moving`, async ({ page }) => {
+      await page.goto(`projects/${slugOf(s.id)}/`);
+      await expect(page.locator('#cs-evaluation > h3 + .ba ~ .table-wrap')).toHaveCount(1);
+      const range = page.getByRole('slider', { name: s.name });
+      await range.scrollIntoViewIfNeeded();
+      for (const label of s.labels) await expect(page.locator('.ba').getByText(label, { exact: true })).toBeVisible();
+      await expect(range).toHaveValue('50');
+      expect(await split(page)).toBe(50);
+      await page.waitForTimeout(1500);
+      await expect(range).toHaveValue('50');
+      for (const img of await page.locator('.ba img').all())
+        await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(s.width);
+      await range.press('ArrowLeft');
+      expect(await split(page)).toBe(49);
+    });
+  }
 
   test('works with the keyboard and announces both sides', async ({ page }) => {
     await page.goto(path);

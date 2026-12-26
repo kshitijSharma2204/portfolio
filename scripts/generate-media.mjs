@@ -4,6 +4,8 @@
 //   og       : public/media/og/<id>.jpg                   (1200x630 share image, letterboxed, never cropped)
 //   video    : public/media/video/<id>.{mp4,webm}          (only when the original is an animated GIF)
 //   compare  : public/media/compare/slam-map-00-*.webp     (the two halves used by the before/after slider)
+//              segmentation-000059-*.webp in the same folder isn't made here. It's the full-size camera image and
+//              best.pt prediction behind semantic_segmentation_v2_val_median.png, exported from the segmentation repo.
 //   gallery  : public/media/gallery/<name>-1200.webp       (for every image in a project's `images` array)
 //
 // Writes src/data/media.json with dimensions + byte sizes so pages can set width/height and label downloads.
